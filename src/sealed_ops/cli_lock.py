@@ -18,7 +18,6 @@ API_KEY_VARS = (
     "GEMINI_API_KEY",
     "GOOGLE_API_KEY",
     "XAI_API_KEY",
-    "GROK_API_KEY",
     "MISTRAL_API_KEY",
     "COHERE_API_KEY",
 )

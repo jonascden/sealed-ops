@@ -22,7 +22,7 @@ All notable changes to `sealed-ops` are documented here.
 - **Schema:** `schemas/metrics.schema.json` accepts an optional `grader_version` string.
 
 ### Changed
-- The drop-in `AGENTS.md` / `CLAUDE.md` snippet now names Grok, Claude Code, Cursor, Codex, or any CLI agent.
+- Added a drop-in `AGENTS.md` / `CLAUDE.md` snippet for wiring `sealed-ops` into any CLI coding agent.
 
 ## [0.3.0] - 2026-12-26
 

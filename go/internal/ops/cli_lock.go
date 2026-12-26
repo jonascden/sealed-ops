@@ -27,7 +27,6 @@ var apiKeyVars = map[string]bool{
 	"GEMINI_API_KEY":    true,
 	"GOOGLE_API_KEY":    true,
 	"XAI_API_KEY":       true,
-	"GROK_API_KEY":      true,
 	"MISTRAL_API_KEY":   true,
 	"COHERE_API_KEY":    true,
 }

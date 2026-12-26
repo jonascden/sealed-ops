@@ -51,21 +51,21 @@ Every flag below exists in both the Go and Python CLIs (checked against `--help`
 
 ```bash
 # 1. Planner agent scaffolds the packet and locks acceptance gates BEFORE any model runs
-sealed-ops init ./run-42 --job-id EVAL-42 --writer grok-coder --reviewer claude-auditor
+sealed-ops init ./run-42 --job-id EVAL-42 --writer worker-agent --reviewer reviewer-agent
 sealed-ops prereg ./run-42/PREREG.md --ledger LANE-LEDGER.md --job-id EVAL-42-PREREG --owner planner
 
 # 2. Worker agent runs under a paced CLI lock and emits raw unrounded METRICS.json + RESULT.md
-sealed-ops cli-lock --provider grok-cli --lock-dir /tmp/so-locks --cooldown-min 10 --strip-api-keys -- \
+sealed-ops cli-lock --provider worker-cli --lock-dir /tmp/so-locks --cooldown-min 10 --strip-api-keys -- \
   ./run_agent_eval.sh ./run-42
 
 # 3. A distinct reviewer model/role evaluates raw decimals and binds hashes (self-review is rejected)
 sealed-ops review-gate --metrics ./run-42/METRICS.json --gates ./run-42/PREREG.md \
-  --writer grok-coder --reviewer claude-auditor --result ./run-42/RESULT.md --out ./run-42/REVIEW.md
+  --writer worker-agent --reviewer reviewer-agent --result ./run-42/RESULT.md --out ./run-42/REVIEW.md
 
 # 4. Seal + attest + strictly read-only audit; close-out is blocked until the audit row is logged
 sealed-ops seal ./run-42 && sealed-ops attest ./run-42 --sign-key ~/.ssh/reviewer_ed25519
 sealed-ops verify ./run-42 --require-review-only --require-verdict PASS
-sealed-ops ledger-append LANE-LEDGER.md --job-id EVAL-42-AUDIT --owner claude-auditor --status PASS
+sealed-ops ledger-append LANE-LEDGER.md --job-id EVAL-42-AUDIT --owner reviewer-agent --status PASS
 sealed-ops ledger-append LANE-LEDGER.md --job-id EVAL-42-CLOSE --owner planner --status REVIEWED \
   --requires-logged EVAL-42-AUDIT --notes "sealed & verified; awaiting human promotion"
 ```
@@ -75,7 +75,7 @@ sealed-ops ledger-append LANE-LEDGER.md --job-id EVAL-42-CLOSE --owner planner -
 What the gate catches, and what a clean audit looks like:
 
 ```text
-$ sealed-ops review-gate --metrics METRICS.json --gates gates.json --writer grok-coder --reviewer claude-auditor
+$ sealed-ops review-gate --metrics METRICS.json --gates gates.json --writer worker-agent --reviewer reviewer-agent
 VERDICT: FAIL                                   # exit code 1
 | G1-latency | p95_latency_s | 1.0004 | <= | 1.0 | -0.0004 | FAIL |
 - G1-latency: rounding-masked boundary failure: raw value rounds to the limit at 0 decimal place(s)
@@ -89,7 +89,7 @@ $ sealed-ops verify ./run-42 --require-review-only --require-verdict PASS --json
 
 ## How sealed-ops Helps Agentic Workloads Best
 
-1. **Cross-model writer/reviewer handoffs (Grok, Claude, Codex, local models).** Coding and eval agents can nudge thresholds after the fact or round `0.9499` up to `0.95`. Gates committed before the run, `writer != reviewer`, and exact-decimal checks bound to `METRICS_SHA256` and `PREREG_SHA256` make a second model or CI job a real check instead of a rubber stamp.
+1. **Cross-model writer/reviewer handoffs (different models, local models, or CI jobs).** Coding and eval agents can nudge thresholds after the fact or round `0.9499` up to `0.95`. Gates committed before the run, `writer != reviewer`, and exact-decimal checks bound to `METRICS_SHA256` and `PREREG_SHA256` make a second model or CI job a real check instead of a rubber stamp.
 2. **Overnight autonomous eval, benchmark, and fine-tuning loops.** Background agents produce artifacts while you sleep. Each packet lands as `REVIEW_ONLY / DERIVED_NOT_ACCEPTED` with pinned input hashes, a sealed `SHA256SUMS` manifest, an optional signed in-toto v1 `ATTESTATION.json`, and `--requires-logged` close-out dependencies, turning chat scrollback into auditable morning promotion packets.
 3. **Heterogeneous multi-host agent fleets (Linux GPU box, macOS laptop, Windows workstation, zero daemon).** A single static Go binary plus a Python 3.10+ stdlib twin, cross-platform file locking, and LF-only manifests let any CLI or ACP agent take part over Git, SSH, or local disk, with no database, broker, or background service.
 4. **Rate- and quota-safe CLI and ACP orchestration (optional `cli-lock`).** When several subagents or scheduled loops call hosted CLIs on one host, uncoordinated bursts can exhaust subscription windows, thrash host load, or fall back to pay-per-token `*_API_KEY` variables. `cli-lock` serializes calls with deterministic exit codes (`75` usage cap, `76` cooldown, `77` load ceiling, `78` lock timeout) and `--strip-api-keys`.
@@ -159,7 +159,7 @@ Every subcommand supports `--json` for machine-readable CI and agent integration
 
 ## Drop-In `AGENTS.md` / `CLAUDE.md` Snippet
 
-Copy this into your repo's `AGENTS.md` or `CLAUDE.md` to wire `sealed-ops` into Grok, Claude Code, Cursor, Codex, or any CLI agent:
+Copy this into your repo's `AGENTS.md` or `CLAUDE.md` to wire `sealed-ops` into any CLI coding agent:
 
 ```markdown
 ## Deliverable & Governance Protocol (sealed-ops)
