@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sealed-ops.example/schemas/metrics.schema.json",
+  "title": "sealed-ops METRICS.json",
+  "description": "Raw, unrounded measurements produced by a worker. Values may be numeric or exact decimal strings.",
+  "type": "object",
+  "required": ["schema"],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "description": "Versioned schema identifier, e.g. sealed-ops.metrics/v1"
+    }
+  },
+  "additionalProperties": {
+    "oneOf": [
+      {"type": "number"},
+      {"type": "string"},
+      {"type": "boolean"},
+      {"type": "object"}
+    ]
+  }
+}

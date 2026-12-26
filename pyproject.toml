@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sealed-ops"
+version = "0.3.0"
+description = "Deterministic, human-gated multi-agent operations: sealed packets, hash-chained ledgers, independent review gates, and optional SSH/in-toto attestations."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["multi-agent", "operations", "audit", "ledger", "reproducibility", "attestation"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Operating System :: OS Independent",
+]
+
+[project.urls]
+Homepage = "https://github.com/jonascden/sealed-ops"
+Repository = "https://github.com/jonascden/sealed-ops"
+Issues = "https://github.com/jonascden/sealed-ops/issues"
+
+[project.scripts]
+sealed-ops = "sealed_ops.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

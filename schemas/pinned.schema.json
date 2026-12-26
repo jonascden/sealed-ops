@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sealed-ops.example/schemas/pinned.schema.json",
+  "title": "sealed-ops pinned inputs",
+  "description": "Pre-run cryptographic hashes of read-only inputs, re-hashed post-run to prove zero mutation.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["files"],
+      "additionalProperties": false,
+      "properties": {
+        "base": {"type": "string"},
+        "files": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {"type": "string", "pattern": "^[0-9a-fA-F]{32}([0-9a-fA-F]{32})?$"}
+        }
+      }
+    },
+    {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"type": "string", "pattern": "^[0-9a-fA-F]{32}([0-9a-fA-F]{32})?$"}
+    },
+    {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"},
+          "md5": {"type": "string", "pattern": "^[0-9a-fA-F]{32}$"},
+          "hash": {"type": "string", "pattern": "^[0-9a-fA-F]{32}([0-9a-fA-F]{32})?$"}
+        }
+      }
+    }
+  ]
+}

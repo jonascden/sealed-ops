@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sealed-ops.example/schemas/gates.schema.json",
+  "title": "sealed-ops gates.json",
+  "description": "Preregistered numeric pass/fail gates evaluated against raw unrounded METRICS.json values.",
+  "type": "object",
+  "required": ["gates"],
+  "additionalProperties": false,
+  "properties": {
+    "gates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["metric", "op", "limit"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "metric": {"type": "string", "minLength": 1, "description": "Key or dotted path in METRICS.json"},
+          "op": {"type": "string", "enum": ["<=", ">=", "<", ">", "==", "!="]},
+          "limit": {"oneOf": [{"type": "number"}, {"type": "string"}]}
+        }
+      }
+    }
+  }
+}

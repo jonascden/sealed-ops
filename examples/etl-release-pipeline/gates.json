@@ -1,0 +1,9 @@
+{
+  "gates": [
+    {"id": "G1-row-conservation", "metric": "row_count_delta", "op": "==", "limit": 0},
+    {"id": "G2-rejected-rows", "metric": "rejected_rows", "op": "<=", "limit": 0},
+    {"id": "G3-null-rate", "metric": "null_rate", "op": "<=", "limit": 0.01},
+    {"id": "G4-total-reconciliation", "metric": "total_abs_delta", "op": "<=", "limit": 0.005},
+    {"id": "G5-duplicate-orders", "metric": "duplicate_order_ids", "op": "<=", "limit": 0}
+  ]
+}

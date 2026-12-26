@@ -1,0 +1,55 @@
+# Copy to .github/workflows/verify-packet.yml to enforce sealed packet checks
+# and real human-gated promotion via GitHub Actions Environments.
+name: verify-packet
+
+on:
+  pull_request:
+    paths: ["packets/**"]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: Build sealed-ops CLI
+        working-directory: go
+        run: go build -o ../sealed-ops ./cmd/sealed-ops
+      - name: Verify sealed packets, verdict & hash-bound reviews
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          pkts=(packets/*/)
+          if [[ ${#pkts[@]} -eq 0 ]]; then
+            echo "No packet directories found under packets/; skipping."
+            exit 0
+          fi
+          for pkt in "${pkts[@]}"; do
+            echo "== Verifying ${pkt} =="
+            ./sealed-ops verify "${pkt}" \
+              --require-review-only \
+              --require-verdict PASS \
+              --json
+            # To require cryptographic reviewer identity, commit an OpenSSH allowed_signers
+            # file (e.g. .github/allowed_signers) and uncomment:
+            # ./sealed-ops verify "${pkt}" \
+            #   --require-review-only \
+            #   --require-verdict PASS \
+            #   --require-signer "auditor@example.com" \
+            #   --allowed-signers .github/allowed_signers \
+            #   --json
+          done
+
+  promote:
+    needs: verify
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    # Configure required human reviewers in Settings -> Environments -> production.
+    # Technical verification clears gates; only a human approves promotion.
+    environment: production
+    steps:
+      - name: Record human-approved promotion gate
+        run: echo "Human reviewer approved promotion after sealed-ops verify PASS."

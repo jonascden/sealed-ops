@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.sealed-ops-locks/
+.DS_Store
+._*
+*.lock
+demo-out/

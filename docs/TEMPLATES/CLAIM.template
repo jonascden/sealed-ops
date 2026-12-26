@@ -1,0 +1,7 @@
+REVIEW_ONLY / DERIVED_NOT_ACCEPTED
+
+CLAIM
+Job: <JOB_ID>
+Writer: <writer-role>
+Claim: <one sentence stating what this packet claims to have achieved>
+Pinned inputs: <path to pinned-inputs JSON>
