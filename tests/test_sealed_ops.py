@@ -497,6 +497,7 @@ class CliJsonAndDemoTests(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(json.loads(r.stdout)["status"], "RAN")
 
+    @unittest.skipIf(os.name == "nt", "POSIX shell demo script")
     def test_demo_runs_clean(self):
         demo = REPO / "examples" / "etl-release-pipeline" / "run_demo.sh"
         p = subprocess.run(["bash", str(demo)], capture_output=True, text=True, timeout=120)
