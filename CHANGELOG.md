@@ -2,6 +2,11 @@
 
 All notable changes to `sealed-ops` are documented here.
 
+## [0.3.2] - 2026-12-26
+
+### Fixed
+- Use `git clone` object-format auto-negotiation in `.github/workflows/ci.yml` and `.github/workflows/release.yml` so GitHub Actions checks out SHA-256 Git repositories cleanly across Linux, macOS, and Windows.
+
 ## [0.3.1] - 2026-12-26
 
 ### Added
