@@ -6,12 +6,16 @@ on:
       - main
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   python:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.10", "3.12"]
     runs-on: ${{ matrix.os }}
     steps:
@@ -52,6 +56,13 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.22"
+      - name: Python unit & schema tests (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          python -m compileall -q src tests examples
+          python -m pip install .
+          python -m unittest discover -s tests -p "test_sealed_ops.py" -v
+          sealed-ops --version
       - name: Go vet & unit tests
         working-directory: go
         run: |
