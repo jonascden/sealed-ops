@@ -113,8 +113,8 @@ class GoPythonParityTests(unittest.TestCase):
             d = Path(d)
             m = d / "METRICS.json"
             g = d / "gates.json"
-            m.write_text('{"ratio": 1.0001}\n')
-            g.write_text('{"gates": [{"id": "G1", "metric": "ratio", "op": "<=", "limit": 1.0}]}\n')
+            m.write_text('{"ratio": 1.0001}\n', newline="\n")
+            g.write_text('{"gates": [{"id": "G1", "metric": "ratio", "op": "<=", "limit": 1.0}]}\n', newline="\n")
 
             rp = self.run_py("review-gate", "--metrics", str(m), "--gates", str(g),
                              "--writer", "w", "--reviewer", "r",
@@ -146,7 +146,7 @@ class GoPythonParityTests(unittest.TestCase):
             self.assertEqual(gen.returncode, 0, gen.stderr)
             pub = (d / "signer_ed25519.pub").read_text(encoding="utf-8").strip()
             allowed = d / "allowed_signers"
-            allowed.write_text(f"reviewer@example.com {pub}\n", encoding="utf-8")
+            allowed.write_text(f"reviewer@example.com {pub}\n", encoding="utf-8", newline="\n")
 
             # 1) Python seals + signs attestation -> Go verifies
             pk_py = d / "py-signed"

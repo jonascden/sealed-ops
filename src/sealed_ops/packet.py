@@ -326,7 +326,7 @@ def seal_packet(
 
     lines = [f"{hash_file(packet / rel, algo)}  {rel}\n" for rel in sorted(files)]
     data = "".join(lines).encode("utf-8")
-    fd = os.open(manifest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+    fd = os.open(manifest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), 0o644)
     try:
         os.write(fd, data)
         os.fsync(fd)

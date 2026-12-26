@@ -307,7 +307,7 @@ def append_row(
         row = f"| {ts} | {job_id} | {owner} | {status} | {notes} | {prev_sha256} | {row_sha256} |"
         payload = prefix + (row + "\n").encode("utf-8")
 
-        fd = os.open(ledger, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        fd = os.open(ledger, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o644)
         try:
             os.write(fd, payload)
             os.fsync(fd)

@@ -2,6 +2,12 @@
 
 All notable changes to `sealed-ops` are documented here.
 
+## [0.3.3] - 2026-12-26
+
+### Fixed
+- Pass `os.O_BINARY` (when present) to `os.open()` in `packet.py`, `ledger.py`, `cli_lock.py`, and `filelock.py` so Python writes strict LF-only bytes on Windows without C-runtime CRLF translation.
+- Enforce `newline="\n"` on test fixture writes and scope `ci.yml` push triggers to `main`.
+
 ## [0.3.2] - 2026-12-26
 
 ### Fixed

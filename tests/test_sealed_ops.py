@@ -106,7 +106,7 @@ class PacketTests(unittest.TestCase):
 
     def test_unlisted_file_rejected(self):
         packet.seal_packet(self.pk)
-        (self.pk / "extra.txt").write_text("late addition\n")
+        (self.pk / "extra.txt").write_text("late addition\n", newline="\n")
         rep = packet.verify_packet(self.pk)
         self.assertFalse(rep["ok"])
         self.assertEqual(rep["unlisted"], ["extra.txt"])
@@ -120,7 +120,7 @@ class PacketTests(unittest.TestCase):
 
     def test_checksum_mismatch(self):
         packet.seal_packet(self.pk)
-        (self.pk / "METRICS.json").write_text('{"score": 0.6}\n')
+        (self.pk / "METRICS.json").write_text('{"score": 0.6}\n', newline="\n")
         rep = packet.verify_packet(self.pk)
         self.assertFalse(rep["ok"])
         self.assertEqual(rep["checksums"], "5/6")
@@ -149,9 +149,9 @@ class PacketTests(unittest.TestCase):
         self.assertFalse(rep["ok"])
 
     def test_review_only_header_required(self):
-        (self.pk / "REVIEW.md").write_text("VERDICT: PASS\n")
-        (self.pk / "RESULT.md").write_text("# Result\n")
-        (self.pk / "CLAIM").write_text("Claim\n")
+        (self.pk / "REVIEW.md").write_text("VERDICT: PASS\n", newline="\n")
+        (self.pk / "RESULT.md").write_text("# Result\n", newline="\n")
+        (self.pk / "CLAIM").write_text("Claim\n", newline="\n")
         packet.seal_packet(self.pk)
         self.assertTrue(packet.verify_packet(self.pk)["ok"])
         rep = packet.verify_packet(self.pk, require_review_only=True)
@@ -160,13 +160,13 @@ class PacketTests(unittest.TestCase):
     def test_pinned_input_mutation_detected(self):
         packet.seal_packet(self.pk)
         src = self.root / "input.csv"
-        src.write_text("x\n1\n")
+        src.write_text("x\n1\n", newline="\n")
         pinned = self.root / "pinned.json"
-        pinned.write_text(json.dumps({"files": {"input.csv": sha256(src)}}))
+        pinned.write_text(json.dumps({"files": {"input.csv": sha256(src)}}), newline="\n")
         rep = packet.verify_packet(self.pk, pinned_inputs=str(pinned))
         self.assertTrue(rep["ok"], rep["problems"])
         self.assertEqual(rep["pinned_inputs"][0]["status"], "UNCHANGED")
-        src.write_text("x\n2\n")
+        src.write_text("x\n2\n", newline="\n")
         rep = packet.verify_packet(self.pk, pinned_inputs=str(pinned))
         self.assertFalse(rep["ok"])
         self.assertEqual(rep["pinned_inputs"][0]["status"], "MUTATED")
@@ -177,7 +177,7 @@ class PacketTests(unittest.TestCase):
     def test_manifest_path_traversal_rejected(self):
         packet.seal_packet(self.pk)
         m = self.pk / "SHA256SUMS"
-        m.write_text(m.read_text() + "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ../outside\n")
+        m.write_text(m.read_text() + "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ../outside\n", newline="\n")
         rep = packet.verify_packet(self.pk)
         self.assertFalse(rep["ok"])
 
@@ -210,7 +210,7 @@ class LedgerTests(unittest.TestCase):
         rep = ledger.verify_ledger(self.ledger)
         self.assertTrue(rep["ok"], rep["problems"])
         self.assertEqual(rep["rows"], 2)
-        with open(self.ledger, "a", encoding="utf-8") as fh:
+        with open(self.ledger, "a", encoding="utf-8", newline="\n") as fh:
             fh.write("corrupted stray line\n")
         rep2 = ledger.verify_ledger(self.ledger)
         self.assertFalse(rep2["ok"])
@@ -331,7 +331,7 @@ class ReviewGateTests(unittest.TestCase):
         data = {"ratio": 0.5, "coverage": 0.99, "delta": 0, "nested": {"count": 3}}
         data.update(kw)
         p = self.root / "METRICS.json"
-        p.write_text(json.dumps(data))
+        p.write_text(json.dumps(data), newline="\n")
         return p
 
     def test_pass(self):
@@ -357,7 +357,7 @@ class ReviewGateTests(unittest.TestCase):
 
     def test_missing_metric_fails(self):
         p = self.root / "METRICS.json"
-        p.write_text(json.dumps({"ratio": 0.1}))
+        p.write_text(json.dumps({"ratio": 0.1}), newline="\n")
         r = review_gate.run_review_gate(p, self.gates, "w", "r")
         self.assertEqual(r["verdict"], "FAIL")
 
@@ -373,13 +373,13 @@ class ReviewGateTests(unittest.TestCase):
 
     def test_prereg_fenced_gates(self):
         prereg = self.root / "PREREG.md"
-        prereg.write_text("# PREREG\n\n```json-gates\n" + self.gates.read_text() + "```\n")
+        prereg.write_text("# PREREG\n\n```json-gates\n" + self.gates.read_text() + "```\n", newline="\n")
         self.assertEqual(len(review_gate.load_gates(prereg)), 4)
 
     def test_refuse_overwrite_and_promotion_prose(self):
         out = self.root / "REVIEW.md"
         res = self.root / "RESULT.md"
-        res.write_text("All checks pass; ready to ship.\n")
+        res.write_text("All checks pass; ready to ship.\n", newline="\n")
         r = review_gate.run_review_gate(self.metrics(), self.gates, "w", "r", result_prose=res, out=out)
         self.assertEqual(r["verdict"], "PASS_WITH_NOTES")
         with self.assertRaises(review_gate.ReviewGateError):
@@ -551,21 +551,21 @@ class HardeningAndAttestationTests(unittest.TestCase):
             # Edit row 1 note -> fails ROW_SHA256
             edited = list(orig_lines)
             edited[2] = edited[2].replace("| - |", "| tampered |")
-            lp.write_text("".join(edited), encoding="utf-8")
+            lp.write_text("".join(edited), encoding="utf-8", newline="\n")
             rep_edit = ledger.verify_ledger(lp)
             self.assertFalse(rep_edit["ok"])
             self.assertTrue(any("ROW_SHA256 mismatch" in p for p in rep_edit["problems"]))
 
             # Delete row 1 -> fails PREV_SHA256 chain continuity
             deleted = orig_lines[:2] + orig_lines[3:]
-            lp.write_text("".join(deleted), encoding="utf-8")
+            lp.write_text("".join(deleted), encoding="utf-8", newline="\n")
             rep_del = ledger.verify_ledger(lp)
             self.assertFalse(rep_del["ok"])
             self.assertTrue(any("hash chain broken" in p for p in rep_del["problems"]))
 
             # Reorder row 1 and row 2 -> fails chain continuity
             reordered = orig_lines[:2] + [orig_lines[3], orig_lines[2]] + orig_lines[4:]
-            lp.write_text("".join(reordered), encoding="utf-8")
+            lp.write_text("".join(reordered), encoding="utf-8", newline="\n")
             rep_reord = ledger.verify_ledger(lp)
             self.assertFalse(rep_reord["ok"])
             self.assertTrue(any("hash chain broken" in p for p in rep_reord["problems"]))
@@ -603,7 +603,7 @@ class HardeningAndAttestationTests(unittest.TestCase):
             self.assertTrue(any("verdict mismatch" in p for p in v_wrong["problems"]))
 
             # Mutate METRICS.json and re-seal without re-running review-gate -> must fail hash binding
-            (pk / "METRICS.json").write_text('{"row_count_delta": 0, "rejected_rows": 0, "extra": 1}\n', encoding="utf-8")
+            (pk / "METRICS.json").write_text('{"row_count_delta": 0, "rejected_rows": 0, "extra": 1}\n', encoding="utf-8", newline="\n")
             packet.seal_packet(pk, force=True)
             v_tamper = packet.verify_packet(pk, require_review_only=True, require_verdict="PASS")
             self.assertFalse(v_tamper["ok"])
@@ -614,8 +614,8 @@ class HardeningAndAttestationTests(unittest.TestCase):
             d = Path(d)
             m = d / "METRICS.json"
             g = d / "gates.json"
-            m.write_text('{"huge": 1e30}\n', encoding="utf-8")
-            g.write_text('{"gates": [{"id": "G1", "metric": "huge", "op": "<=", "limit": "1e29"}]}\n', encoding="utf-8")
+            m.write_text('{"huge": 1e30}\n', encoding="utf-8", newline="\n")
+            g.write_text('{"gates": [{"id": "G1", "metric": "huge", "op": "<=", "limit": "1e29"}]}\n', encoding="utf-8", newline="\n")
             res = review_gate.run_review_gate(m, g, writer="w", reviewer="r")
             self.assertEqual(res["verdict"], "FAIL")
             self.assertFalse(res["gates"][0]["passed"])
@@ -681,7 +681,7 @@ class HardeningAndAttestationTests(unittest.TestCase):
             self.assertEqual(gen.returncode, 0, gen.stderr)
             pub = (d / "auditor_ed25519.pub").read_text(encoding="utf-8").strip()
             allowed = d / "allowed_signers"
-            allowed.write_text(f"auditor@example.com {pub}\n", encoding="utf-8")
+            allowed.write_text(f"auditor@example.com {pub}\n", encoding="utf-8", newline="\n")
 
             att = attest.create_attestation(pk, sign_key=key)
             self.assertTrue(att["signed"])
@@ -709,7 +709,7 @@ class HardeningAndAttestationTests(unittest.TestCase):
 
             # Tampered ATTESTATION.json fails signature
             orig_att = (pk / "ATTESTATION.json").read_text(encoding="utf-8")
-            (pk / "ATTESTATION.json").write_text(orig_att.replace("PASS", "FAIL"), encoding="utf-8")
+            (pk / "ATTESTATION.json").write_text(orig_att.replace("PASS", "FAIL"), encoding="utf-8", newline="\n")
             rep_tamper_att = packet.verify_packet(
                 pk, require_signer="auditor@example.com", allowed_signers=allowed,
             )

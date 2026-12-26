@@ -55,7 +55,7 @@ def file_lock(path: Path, timeout: float | None = None) -> Iterator[int]:
     """Acquire an exclusive lock on path and release it on exit."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o644)
     if os.name == "nt" and os.fstat(fd).st_size == 0:
         os.write(fd, b"\0")
     acquired = False

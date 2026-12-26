@@ -46,7 +46,7 @@ def _append_log(log_path: Path, record: dict) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_lock = log_path.with_name(log_path.name + ".lock")
     with file_lock(log_lock):
-        fd = os.open(log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        fd = os.open(log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o644)
         try:
             os.write(fd, (json.dumps(record, sort_keys=True) + "\n").encode("utf-8"))
             os.fsync(fd)
