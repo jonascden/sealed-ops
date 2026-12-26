@@ -115,3 +115,38 @@ At milestones, require concrete artifacts: previews, diffs, output files, or str
 | Queue rot: stale, duplicate, or already-closed items | Read-only queue audit |
 | Parallel CLI calls racing on one session or tripping limits | Cross-platform cli-lock mutex |
 | Flat-rate plans pushed into overage | Usage cap, cooldowns, API-key stripping |
+
+## 15. Independent-witness evidence binding
+
+- Two reviewers who both read the same writer-digested summary count as **one witness**, not two. Agreement between them repeats the writer's framing; it does not corroborate it.
+- Each reviewer inspects the raw artifacts directly: `METRICS.json` values, output files, and hashes. A review based only on the writer's `RESULT.md` prose is not independent evidence.
+- When recording a review, note which raw artifacts the reviewer inspected. For high-stakes releases, prefer reviewers that read different raw evidence (for example, one re-runs a deterministic check and one inspects outputs) over two readers of one summary.
+- `review-gate` supports this mechanically by evaluating raw `METRICS.json` against preregistered gates and binding `METRICS_SHA256`, `PREREG_SHA256`, and `GATES_SHA256` into `REVIEW.md`.
+
+## 16. Non-compensable hard gates and frozen failures
+
+- Every numeric gate evaluated by `review-gate` is a hard gate. If any gate fails on the raw value, the verdict is `FAIL`, even when the writer or reviewer verdict says `PASS`.
+- Soft checklist points (documentation quality, style, extra notes) never compensate for a failed hard gate. Record them as notes, not as offsets.
+- Pin the grader: record an optional `grader_version` in `METRICS.json` (see `schemas/metrics.schema.json`) and keep the rubric in the preregistered `PREREG.md`, whose hash is bound as `PREREG_SHA256`.
+- On every `FAIL`, freeze the inputs, rubric, and model tag used for that attempt (pinned-input hashes, `PREREG_SHA256`, `grader_version`, and the model identifier in the ledger notes). A later **replay** re-runs exactly those frozen inputs to reproduce the failure. A **fresh re-evaluation** changes an input, rubric, or model and must be a new versioned packet with its own prereg commitment, never a rewrite of the failed one.
+
+## 17. Structured failure and permission states
+
+- `BLOCKED_PERMISSION` (reason `scope_unknown`) is an explicit scheduler state for work whose permission or scope is unclear. It parks only the lanes that depend on that permission; independent lanes keep running.
+- A `BLOCKED_PERMISSION` row is not a `FAIL` and not an approval. It clears only when the scope is resolved by the party that owns that permission, and the resolution is logged.
+- Every `FAIL` row should carry a structured `unblock_condition` in its notes, for example `unblock_condition=independent re-review of packet-v2 with G1 passing`. The worker that failed cannot declare its own unblock condition met; clearing it requires the independent reviewer or the human owner named in the condition.
+- Before replaying any parked or failed job, re-run `rulings-index` on the live ledger and check the current rulings. An approval that was later superseded or revoked must not be replayed from a stale copy of the rulings.
+
+## 18. Atomic budget reservation and billing-safe failover
+
+- A passive usage meter read before dispatch lets parallel workers each see the same remaining quota and double-spend it. Reserve budget atomically per `(task, attempt)` before dispatch: one reservation row or slot per attempt, taken under the same local lock that serializes the call.
+- Count a retry as a new attempt with its own reservation. Release or reconcile reservations when an attempt ends.
+- Keep a strict provider allowlist. Every attempt, including retries and failovers, runs with `cli-lock --strip-api-keys` (or an equivalent environment scrub) so an automatic failover after a rate-limit response (HTTP 429) can never silently fall back to pay-per-token API billing.
+- If no allowlisted flat-rate provider is available, park the job instead of switching to a billed provider. Enabling usage-based billing is a human-only gate (section 1).
+
+## 19. Staleness heartbeats, minimal-state handoffs, and local-first offload
+
+- Persist each job's last-completed timestamp outside process memory (for example, on the ledger or in a small state file on local disk). A job that never starts logs nothing, so staleness is detected from the missing or old persisted timestamp, not from the absence of an error.
+- Keep handoffs as minimal-state checkpoints: the next action plus the exact state needed to continue (packet path, pinned hashes, ledger head). Do not hand off chat transcripts.
+- Keep local system prompts byte-identical across calls so a local model runtime can reuse its KV cache. Put per-job variation after the fixed prefix.
+- Use calibrated local-first offload rules: send routine, checkable work to local models first, and escalate to hosted models only when the task needs it. Pair this with 1-slot controls per provider and round-robin fairness across lanes so one busy lane cannot starve the others.

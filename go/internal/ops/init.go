@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	Version          = "0.3.0"
+	Version          = "0.3.1"
 	ReviewOnlyHeader = "REVIEW_ONLY / DERIVED_NOT_ACCEPTED"
 )
 

@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="340" viewBox="0 0 1120 340" role="img" aria-labelledby="t d">
+  <title id="t">sealed-ops loop: Preregister, Agent Runs, Seal Packet, Independent Review Gate, Hash-Chained Ledger, Human Promotes</title>
+  <desc id="d">Six-stage evidence loop. Steps 1 to 3 run in the autonomous, untrusted zone. Steps 4 and 5 form the cryptographic and independent verification boundary, with an optional SSH or in-toto attestation. Step 6 is human authority only. A failed review is rejected and returns to the agent run.</desc>
+  <defs>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#1e293b" stroke-width="1"/></pattern>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.035"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5L8 5L1 8.5" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="ahr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5L8 5L1 8.5" fill="none" stroke="#fb7185" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="1119" height="339" rx="16" fill="#0f172a" stroke="#334155"/>
+  <rect x="1" y="1" width="1118" height="338" rx="15.5" fill="url(#grid)" opacity="0.55"/>
+  <rect x="1" y="1" width="1118" height="338" rx="15.5" fill="url(#sheen)"/>
+  <text x="28" y="36" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f8fafc" letter-spacing="0.2">The sealed-ops loop</text>
+  <text x="1092" y="36" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#94a3b8" text-anchor="end">Agents produce evidence. Only a human promotes.</text>
+  <line x1="191" y1="126" x2="204" y2="126" stroke="#64748b" stroke-width="1.5" marker-end="url(#ah)"/>
+  <line x1="371" y1="126" x2="384" y2="126" stroke="#64748b" stroke-width="1.5" marker-end="url(#ah)"/>
+  <line x1="551" y1="126" x2="564" y2="126" stroke="#64748b" stroke-width="1.5" marker-end="url(#ah)"/>
+  <line x1="731" y1="126" x2="744" y2="126" stroke="#64748b" stroke-width="1.5" marker-end="url(#ah)"/>
+  <line x1="911" y1="126" x2="924" y2="126" stroke="#64748b" stroke-width="1.5" marker-end="url(#ah)"/>
+  <g>
+    <rect x="28" y="56" width="160" height="140" rx="12" fill="#111c31" stroke="#2b3a52"/>
+    <rect x="40" y="56" width="136" height="3" rx="1.5" fill="#818cf8" opacity="0.9"/>
+    <rect x="42" y="70" width="30" height="30" rx="8" fill="#818cf8" fill-opacity="0.12" stroke="#818cf8" stroke-opacity="0.35"/>
+    <g transform="translate(47 75)" fill="none" stroke="#818cf8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h6l3 3V17a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1z"/><path d="M10 2.5v3h3"/><path d="M6 9.5h5M6 12.5h3.5"/></g>
+    <text x="174" y="89" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#64748b" text-anchor="end">01</text>
+    <text x="42" y="130" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f8fafc">Preregister</text>
+    <text x="42" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#818cf8">sealed-ops prereg</text>
+    <text x="42" y="179" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#94a3b8">Gates committed pre-run</text>
+  </g>
+  <g>
+    <rect x="208" y="56" width="160" height="140" rx="12" fill="#111c31" stroke="#2b3a52"/>
+    <rect x="220" y="56" width="136" height="3" rx="1.5" fill="#818cf8" opacity="0.9"/>
+    <rect x="222" y="70" width="30" height="30" rx="8" fill="#818cf8" fill-opacity="0.12" stroke="#818cf8" stroke-opacity="0.35"/>
+    <g transform="translate(227 75)" fill="none" stroke="#818cf8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="16" height="13" rx="2"/><path d="M5.5 8l2.5 2-2.5 2"/><path d="M10 12.5h4"/></g>
+    <text x="354" y="89" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#64748b" text-anchor="end">02</text>
+    <text x="222" y="130" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f8fafc">Agent Runs</text>
+    <text x="222" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#818cf8">METRICS.json</text>
+    <text x="222" y="179" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#94a3b8">Raw, unrounded values</text>
+  </g>
+  <g>
+    <rect x="388" y="56" width="160" height="140" rx="12" fill="#111c31" stroke="#2b3a52"/>
+    <rect x="400" y="56" width="136" height="3" rx="1.5" fill="#818cf8" opacity="0.9"/>
+    <rect x="402" y="70" width="30" height="30" rx="8" fill="#818cf8" fill-opacity="0.12" stroke="#818cf8" stroke-opacity="0.35"/>
+    <g transform="translate(407 75)" fill="none" stroke="#818cf8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9" width="13" height="8.5" rx="1.8"/><path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9"/><circle cx="10" cy="13.2" r="1.1"/></g>
+    <text x="534" y="89" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#64748b" text-anchor="end">03</text>
+    <text x="402" y="130" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f8fafc">Seal Packet</text>
+    <text x="402" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#818cf8">sealed-ops seal</text>
+    <text x="402" y="179" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#94a3b8">LF-only SHA256SUMS</text>
+  </g>
+  <g>
+    <rect x="568" y="56" width="160" height="140" rx="12" fill="#111c31" stroke="#2b3a52"/>
+    <rect x="580" y="56" width="136" height="3" rx="1.5" fill="#34d399" opacity="0.9"/>
+    <rect x="582" y="70" width="30" height="30" rx="8" fill="#34d399" fill-opacity="0.12" stroke="#34d399" stroke-opacity="0.35"/>
+    <g transform="translate(587 75)" fill="none" stroke="#34d399" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.2l6.5 2.4v4.6c0 4.2-2.8 7.4-6.5 8.6-3.7-1.2-6.5-4.4-6.5-8.6V4.6z"/><path d="M7.2 10l2 2 3.8-4"/></g>
+    <text x="714" y="89" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#64748b" text-anchor="end">04</text>
+    <text x="582" y="121" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f8fafc">Independent</text>
+    <text x="582" y="139" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f8fafc">Review Gate</text>
+    <text x="582" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#34d399">sealed-ops review-gate</text>
+    <text x="582" y="179" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#94a3b8">writer != reviewer</text>
+  </g>
+  <g>
+    <rect x="748" y="56" width="160" height="140" rx="12" fill="#111c31" stroke="#2b3a52"/>
+    <rect x="760" y="56" width="136" height="3" rx="1.5" fill="#34d399" opacity="0.9"/>
+    <rect x="762" y="70" width="30" height="30" rx="8" fill="#34d399" fill-opacity="0.12" stroke="#34d399" stroke-opacity="0.35"/>
+    <g transform="translate(767 75)" fill="none" stroke="#34d399" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 11.5l3-3"/><path d="M7.2 9.6L5.4 11.4a2.7 2.7 0 0 0 3.8 3.8l1.8-1.8"/><path d="M12.8 10.4l1.8-1.8a2.7 2.7 0 0 0-3.8-3.8L9 6.6"/></g>
+    <text x="894" y="89" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#64748b" text-anchor="end">05</text>
+    <text x="762" y="121" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f8fafc">Hash-Chained</text>
+    <text x="762" y="139" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f8fafc">Ledger</text>
+    <text x="762" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#34d399">sealed-ops ledger-append</text>
+    <text x="762" y="179" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#94a3b8">PREV &#8594; ROW SHA-256</text>
+  </g>
+  <g>
+    <rect x="928" y="56" width="160" height="140" rx="12" fill="#1c1a14" stroke="#6b5420"/>
+    <rect x="940" y="56" width="136" height="3" rx="1.5" fill="#fbbf24" opacity="0.9"/>
+    <rect x="942" y="70" width="30" height="30" rx="8" fill="#fbbf24" fill-opacity="0.12" stroke="#fbbf24" stroke-opacity="0.35"/>
+    <g transform="translate(947 75)" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="6.8" r="3.2"/><path d="M3.8 17.2c.6-3.4 3.1-5.2 6.2-5.2s5.6 1.8 6.2 5.2"/></g>
+    <text x="1074" y="89" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#64748b" text-anchor="end">06</text>
+    <text x="942" y="130" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f8fafc">Human Promotes</text>
+    <text x="942" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#fbbf24">explicit approval</text>
+    <text x="942" y="179" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#94a3b8">Never autonomous</text>
+  </g>
+  <path d="M648 56 V46 H288 V51" fill="none" stroke="#fb7185" stroke-opacity="0.9" stroke-width="1.4" stroke-dasharray="4 3" stroke-linejoin="round" marker-end="url(#ahr)"/>
+  <rect x="372" y="36" width="196" height="20" rx="10" fill="#0f172a" stroke="#fb7185" stroke-opacity="0.4"/>
+  <text x="470" y="50" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#fda4af" text-anchor="middle">fail-closed &#183; reject &#8594; re-run</text>
+  <line x1="648" y1="196" x2="648" y2="204" stroke="#34d399" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="2 2"/>
+  <rect x="554" y="204" width="188" height="22" rx="11" fill="#0f2a24" stroke="#34d399" stroke-opacity="0.45"/>
+  <text x="648" y="219" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="10.5" fill="#6ee7b7" text-anchor="middle">+ optional SSH / in-toto attest</text>
+  <rect x="28" y="262" width="1064" height="58" rx="10" fill="#0b1220" stroke="#1e293b"/>
+  <rect x="42" y="276" width="4" height="30" rx="2" fill="#818cf8"/>
+  <text x="56" y="287" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f8fafc">Autonomous zone</text>
+  <text x="56" y="305" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#94a3b8">Untrusted execution &#183; steps 1&#8211;3</text>
+  <line x1="556" y1="272" x2="556" y2="310" stroke="#334155" stroke-dasharray="3 3"/>
+  <rect x="570" y="276" width="4" height="30" rx="2" fill="#34d399"/>
+  <text x="584" y="287" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f8fafc">Verification boundary</text>
+  <text x="584" y="305" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#94a3b8">Independent review + hash chain &#183; steps 4&#8211;5</text>
+  <line x1="918" y1="272" x2="918" y2="310" stroke="#334155" stroke-dasharray="3 3"/>
+  <rect x="932" y="276" width="4" height="30" rx="2" fill="#fbbf24"/>
+  <text x="946" y="287" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f8fafc">Human authority</text>
+  <text x="946" y="305" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#94a3b8">Promotion &#183; step 6</text>
+</svg>

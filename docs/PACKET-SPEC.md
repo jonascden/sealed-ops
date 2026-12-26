@@ -65,3 +65,10 @@ Hash algorithm is inferred per entry from hex length (64 = SHA-256, 32 = MD5).
 ## 6. Non-promotion header
 
 REVIEW_ONLY / DERIVED_NOT_ACCEPTED means the packet is a candidate. Passing verification or review clears technical blockers only. Promotion, release, staging into production, or deployment requires explicit human approval recorded on the ledger.
+
+## 7. Hard gates, pinned grader, and replay
+
+- Gates in `PREREG.md` are **non-compensable hard gates**. `review-gate` evaluates each one against the raw unrounded `METRICS.json` value; any failing gate makes the verdict `FAIL`. A `PASS` verdict from the writer or reviewer is downgraded to `FAIL` when a numeric gate fails, and soft checklist points never offset a failed hard gate.
+- `METRICS.json` may carry an optional `grader_version` string naming the versioned grader or rubric that produced the measurements (see `schemas/metrics.schema.json`). The rubric itself lives in the preregistered `PREREG.md`, bound into `REVIEW.md` as `PREREG_SHA256`.
+- When a packet's verdict is `FAIL`, freeze its inputs, rubric, and model tag: keep the pinned-input hashes, `PREREG_SHA256`, `grader_version`, and model identifier unchanged.
+- **Replay** reproduces a frozen failure with exactly those frozen inputs, rubric, and model tag. **Fresh re-evaluation** uses a changed input, rubric, or model and is a new versioned packet (section 5) with a new `prereg` commitment. The two are recorded separately so a re-evaluation cannot be presented as the original run passing.

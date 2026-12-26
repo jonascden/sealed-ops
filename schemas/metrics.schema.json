@@ -9,6 +9,11 @@
     "schema": {
       "type": "string",
       "description": "Versioned schema identifier, e.g. sealed-ops.metrics/v1"
+    },
+    "grader_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional identifier of the versioned grader or rubric that produced these measurements. Pin it, together with PREREG.md, so a replay of a FAIL uses the same grader."
     }
   },
   "additionalProperties": {

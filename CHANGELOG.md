@@ -2,6 +2,17 @@
 
 All notable changes to `sealed-ops` are documented here.
 
+## [0.3.1] - 2026-12-26
+
+### Added
+- **Showcase README:** Centered hero, badges, quick navigation, and the architecture diagram (`docs/assets/architecture.svg`), followed by "Why I Built This" with the production failure modes behind each primitive, a verified end-to-end "Agent Produces -> Reviewer Gates -> Human Promotes" CLI loop with sample output, and four agentic workload patterns.
+- **Governance patterns:** `docs/GOVERNANCE-PLAYBOOK.md` documents independent-witness evidence binding, non-compensable hard gates with frozen failures, `BLOCKED_PERMISSION` (`scope_unknown`) and structured `unblock_condition` on `FAIL` rows, a live `rulings-index` re-check before replaying parked jobs, atomic `(task, attempt)` pre-dispatch budget reservation with billing-safe failover, and staleness heartbeats, minimal-state handoffs, and local-first offload.
+- **Packet spec:** `docs/PACKET-SPEC.md` documents hard gates, the pinned grader, and the distinction between replay and fresh re-evaluation.
+- **Schema:** `schemas/metrics.schema.json` accepts an optional `grader_version` string.
+
+### Changed
+- The drop-in `AGENTS.md` / `CLAUDE.md` snippet now names Grok, Claude Code, Cursor, Codex, or any CLI agent.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
