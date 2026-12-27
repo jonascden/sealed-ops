@@ -17,6 +17,9 @@
 6. **Self-review & ungrounded reviews:**
    - `review-gate` rejects `writer == reviewer` and embeds `METRICS_SHA256`, `PREREG_SHA256`, and `GATES_SHA256` in `REVIEW.md`, which `verify --require-verdict` checks against the actual files.
 
+7. **Unverified adversarial handoffs (`defend-check` / `verify --require-defend`):**
+   - Prevents recycled or backdated defenses (`DEFEND.timestamp < ATTACK.timestamp`), transitive hash drift across `PREREG.md` / `METRICS.json` / `ATTACK.md` / evidence artifacts, 3-way role collisions (`worker`, `attacker`, `defender`), duplicate JSON key parser differentials, verdict inflation, self-citation of `ATTACK.md` or `DEFEND.md` as mitigation evidence, and packet-escaping paths or symlinks.
+
 ## What Plain Checksums Do NOT Protect Against
 
 Without cryptographic signing and external pinning, a **hostile actor with write access** to the packet directory and ledger can:

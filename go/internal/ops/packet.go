@@ -547,6 +547,7 @@ type VerifyOptions struct {
 	RequireSigner     string
 	AllowedSigners    string
 	AttestationPath   string
+	RequireDefend     bool
 	PinnedInputs      string
 	MaxExt            []string
 }
@@ -567,6 +568,7 @@ type VerifyReport struct {
 	ReviewOnlyHeaderIn []string               `json:"review_only_header_in,omitempty"`
 	ReviewBinding      *ReviewBindingReport   `json:"review_binding,omitempty"`
 	Attestation        *AttestationVerifyInfo `json:"attestation,omitempty"`
+	DefendBinding      *DefendReport          `json:"defend_binding,omitempty"`
 }
 
 // VerifyPacket performs strictly read-only, streaming verification of a packet.
@@ -829,6 +831,32 @@ func VerifyPacketWithOptions(packetDir string, opts VerifyOptions) (*VerifyRepor
 		attInfo, aprobs := VerifyAttestation(packetDir, opts.RequireSigner, opts.AllowedSigners, opts.AttestationPath, opts.RequireVerdict)
 		rep.Attestation = attInfo
 		rep.Problems = append(rep.Problems, aprobs...)
+	}
+
+	if opts.RequireDefend {
+		drep, derr := CheckDefend(DefendOptions{PacketDir: packetDir})
+		if derr != nil {
+			drep = &DefendReport{
+				EvidenceChecked: map[string]bool{},
+				Findings:        DefendFindings{UnresolvedIDs: []string{}},
+				HashesChecked: map[string]bool{
+					"ATTACK":            false,
+					"METRICS.json":      false,
+					"PREREG.md":         false,
+					"evidence_bindings": false,
+				},
+				Identities: DefendIdentities{},
+				OK:         false,
+				Problems:   []string{derr.Error()},
+				Verdict:    "",
+			}
+		}
+		rep.DefendBinding = drep
+		if !drep.OK {
+			for _, prob := range drep.Problems {
+				rep.Problems = append(rep.Problems, "defend-check: "+prob)
+			}
+		}
 	}
 
 	if pinnedInputs != "" {

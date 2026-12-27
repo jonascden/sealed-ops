@@ -104,6 +104,7 @@ func usage() {
 	fmt.Println("  prereg         hash PREREG.md (and optional gates.json) and log a PREREG commitment row")
 	fmt.Println("  seal           write an LF-only SHA256SUMS manifest for a packet")
 	fmt.Println("  verify         strictly read-only packet verification (verdict, hashes, optional SSH signer)")
+	fmt.Println("  defend-check   verify Attack/Defend hash bindings, identities, dispositions, and evidence")
 	fmt.Println("  attest         generate an in-toto Statement v1 attestation (optionally SSH-signed)")
 	fmt.Println("  review-gate    independent, artifact-grounded review")
 	fmt.Println("  ledger-append  append one hash-chained row to the locked append-only ledger")
@@ -226,6 +227,7 @@ func run(args []string) int {
 		reqSigner := fs.String("require-signer", "", "require valid OpenSSH attestation signature from identity")
 		allowedSigners := fs.String("allowed-signers", "", "path to OpenSSH allowed_signers file")
 		attPath := fs.String("attestation", "", "path to ATTESTATION.json")
+		reqDefend := fs.Bool("require-defend", false, "require passing defend-check on packet")
 		pinned := fs.String("pinned-inputs", "", "JSON string or path to pinned inputs")
 		var maxExt stringSlice
 		fs.Var(&maxExt, "max-ext", "extension cap .EXT=N")
@@ -244,6 +246,7 @@ func run(args []string) int {
 			RequireSigner:     *reqSigner,
 			AllowedSigners:    *allowedSigners,
 			AttestationPath:   *attPath,
+			RequireDefend:     *reqDefend,
 			PinnedInputs:      *pinned,
 			MaxExt:            maxExt,
 		})
@@ -271,6 +274,9 @@ func run(args []string) int {
 				}
 				fmt.Printf("attestation: signer=%s sig=%s subjects=%d\n", rep.Attestation.Signer, sigLabel, rep.Attestation.SubjectsVerified)
 			}
+			if rep.DefendBinding != nil {
+				fmt.Printf("defend verdict: %s (ok: %v)\n", rep.DefendBinding.Verdict, rep.DefendBinding.OK)
+			}
 			for _, p := range rep.PinnedInputs {
 				fmt.Printf("pinned input %s: %s\n", p.Status, p.Path)
 			}
@@ -281,6 +287,64 @@ func run(args []string) int {
 				fmt.Println("VERIFY: PASS")
 			} else {
 				fmt.Println("VERIFY: FAIL")
+			}
+		}
+		if rep.OK {
+			return 0
+		}
+		return 1
+
+	case "defend-check":
+		fs := flag.NewFlagSet("defend-check", flag.ContinueOnError)
+		attackPath := fs.String("attack", "", "path to ATTACK.md or ATTACK.json (default: <packet>/ATTACK.md)")
+		defendPath := fs.String("defend", "", "path to DEFEND.md or DEFEND.json (default: <packet>/DEFEND.md)")
+		worker := fs.String("worker", "", "optional worker identity override")
+		failOn := fs.String("fail-on", "high", "minimum severity requiring disposition (critical, high, medium, low)")
+		strict := fs.Bool("strict", false, "alias for --fail-on low (require all severities)")
+		allowCritAR := fs.Bool("allow-critical-accepted-risk", false, "allow accepted-risk on critical findings with residual_risk and approval")
+		asJSON := fs.Bool("json", false, "print JSON")
+		if err := fs.Parse(reorderFlags(fs, rest)); err != nil {
+			return 2
+		}
+		if fs.NArg() != 1 {
+			emitError("ERROR", "defend-check requires <packet-dir>", *asJSON)
+			return 2
+		}
+		hasWorker := false
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "worker" {
+				hasWorker = true
+			}
+		})
+		rep, err := ops.CheckDefend(ops.DefendOptions{
+			PacketDir:                 fs.Arg(0),
+			AttackPath:                *attackPath,
+			DefendPath:                *defendPath,
+			WorkerOverride:            *worker,
+			HasWorkerOverride:         hasWorker,
+			FailOn:                    *failOn,
+			Strict:                    *strict,
+			AllowCriticalAcceptedRisk: *allowCritAR,
+		})
+		if err != nil {
+			emitError("ERROR", err.Error(), *asJSON)
+			return 2
+		}
+		if *asJSON {
+			printJSON(rep)
+		} else {
+			fmt.Printf("verdict: %s\n", rep.Verdict)
+			fmt.Printf("identities: worker=%s attacker=%s defender=%s (distinct: %v)\n",
+				rep.Identities.Worker, rep.Identities.Attacker, rep.Identities.Defender, rep.Identities.Distinct)
+			fmt.Printf("findings: total=%d blocking=%d dispositioned=%d\n",
+				rep.Findings.Total, rep.Findings.Blocking, rep.Findings.Dispositioned)
+			for _, prob := range rep.Problems {
+				fmt.Printf("PROBLEM: %s\n", prob)
+			}
+			if rep.OK {
+				fmt.Println("DEFEND-CHECK: PASS")
+			} else {
+				fmt.Println("DEFEND-CHECK: FAIL")
 			}
 		}
 		if rep.OK {

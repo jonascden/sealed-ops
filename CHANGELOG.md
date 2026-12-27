@@ -2,6 +2,14 @@
 
 All notable changes to `sealed-ops` are documented here.
 
+## [0.4.0] - 2026-12-26
+
+### Added
+- **Attack/Defend revision-control extension (`defend-check`):** New subcommand in both Go and Python with 100% behavioral and JSON parity. Validates fenced `json-attack` / `json-defend` Markdown blocks (or standalone `.json`), enforces strict duplicate-key rejection, transitive SHA-256 bindings (`ATTACK`, `METRICS.json`, `PREREG.md`, `evidence_bindings`), 3-way identity separation (`worker != attacker != defender`), timestamp monotonicity (`DEFEND >= ATTACK`), 1:1 blocking finding coverage (`--fail-on`, `--strict`), severity disposition gates (`--allow-critical-accepted-risk`), packet-contained evidence SHA-256 verification (blocking path traversal, symlinks, and self-citation), and anti-verdict-inflation checks.
+- **Opt-in `verify --require-defend`:** Integrates `defend-check` directly into read-only `sealed-ops verify` (recording `defend_binding` in `verify --json`) while keeping existing packets 100% backward-compatible.
+- **Draft 2020-12 Schemas:** Added `schemas/attack.schema.json` and `schemas/defend.schema.json` (`additionalProperties: false`).
+- **Templates, worked example, and docs:** Added `docs/TEMPLATES/ATTACK.template.md`, `docs/TEMPLATES/DEFEND.template.md`, sealed worked example `examples/attack-defend/`, and Attack/Defend documentation in `README.md`, `docs/PACKET-SPEC.md`, `docs/GOVERNANCE-PLAYBOOK.md`, and `docs/THREAT-MODEL.md`.
+
 ## [0.3.3] - 2026-12-26
 
 ### Fixed

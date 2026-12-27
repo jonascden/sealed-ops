@@ -1,0 +1,7 @@
+{
+  "schema": "sealed-ops.metrics/v1",
+  "grader_version": "etl-grader/1.0",
+  "row_count_delta": 0,
+  "rejected_rows": 0,
+  "null_rate": 0.0025
+}

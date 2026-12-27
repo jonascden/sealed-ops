@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from sealed_ops import __version__
-from sealed_ops import attest, cli_lock, ledger, packet, review_gate
+from sealed_ops import attest, cli_lock, defend, ledger, packet, review_gate
 
 
 def _print_verify(report: dict) -> None:
@@ -27,12 +27,28 @@ def _print_verify(report: dict) -> None:
             f"attestation: signer={att['signer']} sig={'OK' if att['signature_ok'] else 'FAIL'} "
             f"subjects={att['subjects_verified']}"
         )
+    if report.get("defend_binding"):
+        db = report["defend_binding"]
+        print(f"defend verdict: {db.get('verdict')} (ok: {db.get('ok')})")
     for p in report["pinned_inputs"]:
         print(f"pinned input {p['status']}: {p['path']}")
     for prob in report["problems"]:
         print(f"PROBLEM: {prob}")
     print("VERIFY: " + ("PASS" if report["ok"] else "FAIL"))
 
+
+def _print_defend(report: dict) -> None:
+    ids = report["identities"]
+    print(f"verdict: {report['verdict']}")
+    print(
+        f"identities: worker={ids['worker']} attacker={ids['attacker']} "
+        f"defender={ids['defender']} (distinct: {ids['distinct']})"
+    )
+    f = report["findings"]
+    print(f"findings: total={f['total']} blocking={f['blocking']} dispositioned={f['dispositioned']}")
+    for prob in report["problems"]:
+        print(f"PROBLEM: {prob}")
+    print("DEFEND-CHECK: " + ("PASS" if report["ok"] else "FAIL"))
 
 def _print_ledger_verify(report: dict) -> None:
     print(f"ledger: {report['ledger']}")
@@ -90,8 +106,22 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--allowed-signers", help="path to OpenSSH allowed_signers file (required with --require-signer)")
     v.add_argument("--attestation", help="path to ATTESTATION.json (default: <packet>/ATTESTATION.json)")
     v.add_argument("--pinned-inputs", help="JSON string or path to pinned-input hashes")
+    v.add_argument("--require-defend", action="store_true", help="require passing defend-check on packet")
     v.add_argument("--max-ext", action="append", default=[], metavar=".EXT=N")
     v.add_argument("--json", action="store_true", help="print the full report as JSON")
+
+
+    dc = sub.add_parser("defend-check", help="verify Attack/Defend hash bindings, identities, dispositions, and evidence")
+    dc.add_argument("packet")
+    dc.add_argument("--attack", help="path to ATTACK.md or ATTACK.json (default: <packet>/ATTACK.md)")
+    dc.add_argument("--defend", help="path to DEFEND.md or DEFEND.json (default: <packet>/DEFEND.md)")
+    dc.add_argument("--worker", help="optional worker identity override")
+    dc.add_argument("--fail-on", choices=("critical", "high", "medium", "low"), default="high",
+                    help="minimum severity requiring disposition (default: high)")
+    dc.add_argument("--strict", action="store_true", help="alias for --fail-on low (require all severities)")
+    dc.add_argument("--allow-critical-accepted-risk", action="store_true",
+                    help="allow accepted-risk on critical findings when residual_risk and approval are present")
+    dc.add_argument("--json", action="store_true", help="print the full report as JSON")
 
     at = sub.add_parser("attest", help="generate an in-toto Statement v1 attestation (optionally SSH-signed)")
     at.add_argument("packet")
@@ -225,12 +255,29 @@ def main(argv: list[str] | None = None) -> int:
                 require_signer=args.require_signer,
                 allowed_signers=Path(args.allowed_signers) if args.allowed_signers else None,
                 attestation=Path(args.attestation) if args.attestation else None,
+                require_defend=args.require_defend,
             )
             if as_json:
                 print(json.dumps(rep, indent=2, sort_keys=True))
             else:
                 _print_verify(rep)
             return 0 if rep["ok"] else 1
+        if args.cmd == "defend-check":
+            rep = defend.check_defend(
+                Path(args.packet),
+                attack_path=Path(args.attack) if args.attack else None,
+                defend_path=Path(args.defend) if args.defend else None,
+                worker_override=args.worker,
+                fail_on=args.fail_on,
+                strict=args.strict,
+                allow_critical_accepted_risk=args.allow_critical_accepted_risk,
+            )
+            if as_json:
+                print(json.dumps(rep, indent=2, sort_keys=True))
+            else:
+                _print_defend(rep)
+            return 0 if rep["ok"] else 1
+
         if args.cmd == "attest":
             res = attest.create_attestation(
                 Path(args.packet),

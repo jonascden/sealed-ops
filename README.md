@@ -133,7 +133,8 @@ sealed-ops --version
 | `review-gate` | Independent review | Enforces `writer != reviewer`, evaluates raw unrounded decimals (Python `Decimal`, Go `big.Rat`), catches rounding-masked boundary failures, and embeds `METRICS_SHA256`, `PREREG_SHA256`, `GATES_SHA256` in `REVIEW.md` |
 | `seal` | Seal evidence packet | Streams files in 1 MiB chunks to write LF-only `SHA256SUMS` (`--algo md5` is deprecated/legacy-only); rejects symlinks, stray OS/build files, and CR bytes (opt-in `--normalize-lf`) |
 | `attest` | in-toto Statement v1 | Emits `ATTESTATION.json` over `SHA256SUMS`, `METRICS.json`, `REVIEW.md`, `PREREG.md`; optional `--sign-key` signs via standard OpenSSH `ssh-keygen -Y sign` |
-| `verify` | Read-only audit | Strictly read-only: checks N/N checksums, 0 unlisted/missing/stray files, LF-only text, `--require-review-only`, `--require-verdict` (verdict + recorded hash bindings), `--pinned-inputs`, and optional `--require-signer` + `--allowed-signers` |
+| `defend-check` | Attack/Defend audit | Fail-closed verification of `ATTACK.md` / `DEFEND.md` (or `.json`) transitive SHA-256 bindings, 3-way identity separation (`worker != attacker != defender`), 1:1 blocking finding coverage, severity gates, evidence containment + SHA-256, and anti-verdict-inflation |
+| `verify` | Read-only audit | Strictly read-only: checks N/N checksums, 0 unlisted/missing/stray files, LF-only text, `--require-review-only`, `--require-verdict` (verdict + recorded hash bindings), `--require-defend`, `--pinned-inputs`, and optional `--require-signer` + `--allowed-signers` |
 | `ledger-append` | Hash-chained ledger | Cross-platform exclusive local lock (`Flock`/`LockFileEx`, `fcntl`/`msvcrt`); chains `PREV_SHA256` -> `ROW_SHA256` from genesis; blocks duplicate `JOB_ID`, secrets/private IPs, and premature close-outs (`--requires-logged`) |
 | `ledger-verify` | Audit ledger chain | Read-only verification of table structure, timestamps, idempotency, every `ROW_SHA256`, chain continuity, and optional `--expected-head <sha256>` |
 | `rulings-index` | Policy & queue audit | Read-only extraction of active/superseded `RULING` rows plus optional `queue.json` hygiene audit |
@@ -171,6 +172,39 @@ Copy this into your repo's `AGENTS.md` or `CLAUDE.md` to wire `sealed-ops` into 
 6. Never promote or deploy autonomously; log `REVIEWED` via `sealed-ops ledger-append ... --requires-logged <AUDIT_ID>` and wait for explicit human approval.
 ```
 
+### Optional Attack / Defend Protocol (`AGENTS.md` / `CLAUDE.md` extension)
+
+For higher-risk revisions, add distinct attacker and defender roles before sealing:
+
+```markdown
+## Attack / Defend Protocol (sealed-ops extension)
+Roles must be distinct identities (`worker != attacker != defender`, normalized case-insensitively).
+1. **Planner:** `sealed-ops init <packet> --writer worker-agent --reviewer reviewer-agent`, lock gates in `PREREG.md`, and commit with `sealed-ops prereg <packet>/PREREG.md --ledger LANE-LEDGER.md --job-id <ID>-PREREG --owner planner`.
+2. **Worker:** Emit raw unrounded `METRICS.json` and `RESULT.md`. Never round to pass a gate.
+3. **Attacker** (distinct from worker): Write `ATTACK.md` with a ```json-attack``` block binding `metrics_sha256` and `prereg_sha256`.
+4. **Defender** (distinct from worker and attacker): Write `DEFEND.md` with a ```json-defend``` block binding `attack_sha256` and every local `evidence_location` SHA-256 inside `<packet>`.
+   - **Hash-cycle ordering:** `ATTACK.md` binds `METRICS.json`/`PREREG.md` -> `DEFEND.md` binds `ATTACK.md` + local evidence -> `defend-check` -> `seal` -> `verify --require-defend`. If a fix modifies `METRICS.json`, re-run `review-gate` and start a fresh `ATTACK.md` round instead of mutating `METRICS.json` under an old `attack_sha256`.
+   - High/critical findings require hashed local evidence for `mitigated`/`partial`. Autonomous `accepted-risk` on critical findings is rejected unless an explicit human approval (`approved_by` / `approval_ref`) and `--allow-critical-accepted-risk` are provided.
+5. **Check, Seal & Verify:**
+   ```bash
+   sealed-ops defend-check <packet> --json
+   sealed-ops seal <packet>
+   sealed-ops verify <packet> --require-review-only --require-verdict PASS --require-defend
+   ```
+6. **Ledger:** Append `-ATTACK`, `-DEFEND`, `-AUDIT`, and `-CLOSE` rows with `--requires-logged`. Promotion remains a separate human decision.
+```
+
+Example 7-column ledger rows (illustrative digests):
+
+```markdown
+| TIMESTAMP | JOB_ID | OWNER | STATUS | NOTES | PREV_SHA256 | ROW_SHA256 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-26T18:00:00Z | EVAL-42-ATTACK | attacker-agent | PASS | findings=2 high=1 | 0000...0000 | a1b2...c3d4 |
+| 2026-12-26T18:10:00Z | EVAL-42-DEFEND | defender-agent | MITIGATED | all blocking findings closed with evidence | a1b2...c3d4 | e5f6...7890 |
+| 2026-12-26T18:12:00Z | EVAL-42-AUDIT | reviewer-agent | PASS | review-gate + defend-check + verify PASS | e5f6...7890 | 1234...abcd |
+| 2026-12-26T18:15:00Z | EVAL-42-CLOSE | planner | REVIEWED | awaiting human promotion (--requires-logged EVAL-42-AUDIT) | 1234...abcd | 9876...fedc |
+```
+
 <a id="threat-model"></a>
 
 ## Threat Model (Summary)
@@ -206,5 +240,7 @@ SEALED_OPS_BIN=./sealed-ops bash examples/etl-release-pipeline/run_demo.sh
 - [docs/GOVERNANCE-PLAYBOOK.md](docs/GOVERNANCE-PLAYBOOK.md): roles, independent witnesses, close-out gates, blocked states, budget pacing, human promotion
 - [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md): security boundaries and signing hardening
 - [examples/ci/verify-packet.yml](examples/ci/verify-packet.yml): copy-pasteable PR verification + GitHub Environment approval workflow
-- [schemas/](schemas/): JSON Schemas for `METRICS.json`, `gates.json`, and `pinned-inputs.json`
+- [examples/attack-defend/](examples/attack-defend/): worked sealed packet passing `defend-check` and `verify --require-defend`
+- [docs/TEMPLATES/](docs/TEMPLATES/): clean templates including `ATTACK.template.md` and `DEFEND.template.md`
+- [schemas/](schemas/): Draft 2020-12 JSON Schemas for `METRICS.json`, `gates.json`, `pinned-inputs.json`, `ATTACK`, and `DEFEND`
 - [CHANGELOG.md](CHANGELOG.md) | [SECURITY.md](SECURITY.md) | [LICENSE](LICENSE) (MIT)

@@ -430,6 +430,7 @@ def verify_packet(
     require_signer: str | None = None,
     allowed_signers: Path | None = None,
     attestation: Path | None = None,
+    require_defend: bool = False,
 ) -> dict:
     """Verify a sealed packet. Strictly read-only and streaming."""
     packet = Path(packet)
@@ -540,6 +541,26 @@ def verify_packet(
         )
         report["attestation"] = att_info
         problems.extend(att_problems)
+
+    if require_defend:
+        from sealed_ops.defend import DefendParseError, check_defend
+
+        try:
+            defend_rep = check_defend(packet)
+        except (DefendParseError, OSError, ValueError) as exc:
+            defend_rep = {
+                "evidence_checked": {},
+                "findings": {"blocking": 0, "dispositioned": 0, "total": 0, "unresolved_ids": []},
+                "hashes_checked": {"ATTACK": False, "METRICS.json": False, "PREREG.md": False, "evidence_bindings": False},
+                "identities": {"attacker": "", "defender": "", "distinct": False, "worker": ""},
+                "ok": False,
+                "problems": [str(exc)],
+                "verdict": "",
+            }
+        report["defend_binding"] = defend_rep
+        if not defend_rep["ok"]:
+            for prob in defend_rep["problems"]:
+                problems.append(f"defend-check: {prob}")
 
     if pinned_inputs:
         try:

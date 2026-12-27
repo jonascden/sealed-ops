@@ -72,3 +72,16 @@ REVIEW_ONLY / DERIVED_NOT_ACCEPTED means the packet is a candidate. Passing veri
 - `METRICS.json` may carry an optional `grader_version` string naming the versioned grader or rubric that produced the measurements (see `schemas/metrics.schema.json`). The rubric itself lives in the preregistered `PREREG.md`, bound into `REVIEW.md` as `PREREG_SHA256`.
 - When a packet's verdict is `FAIL`, freeze its inputs, rubric, and model tag: keep the pinned-input hashes, `PREREG_SHA256`, `grader_version`, and model identifier unchanged.
 - **Replay** reproduces a frozen failure with exactly those frozen inputs, rubric, and model tag. **Fresh re-evaluation** uses a changed input, rubric, or model and is a new versioned packet (section 5) with a new `prereg` commitment. The two are recorded separately so a re-evaluation cannot be presented as the original run passing.
+
+## 8. Attack / Defend Artifacts (`ATTACK.md` and `DEFEND.md`)
+
+Packets that undergo adversarial review include two optional, LF-only Markdown (or standalone JSON) files sealed inside `SHA256SUMS`:
+
+- **`ATTACK.md`**: Contains a single fenced ```json-attack``` block conforming to `schemas/attack.schema.json`. It binds the live SHA-256 digests of `METRICS.json` and `PREREG.md` and records structured findings (`id`, `severity`, `target`, `claim`, optional `repro_cmd`).
+- **`DEFEND.md`**: Contains a single fenced ```json-defend``` block conforming to `schemas/defend.schema.json`. It binds the exact SHA-256 digest of `ATTACK.md` (`attack_sha256`), responds to `attack_id` (`responds_to`), records dispositions and hashed local evidence paths inside the packet, and declares a verdict (`MITIGATED`, `PARTIAL`, `ACCEPTED-RISK`, or `FAIL`).
+
+Verification rules enforced by `sealed-ops defend-check <packet>` and `sealed-ops verify <packet> --require-defend`:
+- Regular non-symlink UTF-8 LF-only files; duplicate JSON keys are rejected in both Go and Python.
+- `worker`, `attacker`, and `defender` must be non-empty, non-placeholder, and pairwise distinct (case-insensitive, trimmed).
+- `DEFEND.timestamp >= ATTACK.timestamp` (UTC RFC3339 ending in `Z`).
+- Local `evidence_location` and `evidence_bindings` paths must resolve strictly inside the packet root (no absolute paths, no `..`, no symlinks) and match their declared SHA-256 digests. Self-citation pointing to `ATTACK.*` or `DEFEND.*` is rejected.

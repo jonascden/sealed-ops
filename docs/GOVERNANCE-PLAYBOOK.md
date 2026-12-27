@@ -150,3 +150,11 @@ At milestones, require concrete artifacts: previews, diffs, output files, or str
 - Keep handoffs as minimal-state checkpoints: the next action plus the exact state needed to continue (packet path, pinned hashes, ledger head). Do not hand off chat transcripts.
 - Keep local system prompts byte-identical across calls so a local model runtime can reuse its KV cache. Put per-job variation after the fixed prefix.
 - Use calibrated local-first offload rules: send routine, checkable work to local models first, and escalate to hosted models only when the task needs it. Pair this with 1-slot controls per provider and round-robin fairness across lanes so one busy lane cannot starve the others.
+
+## 20. Attack / Defend Revision Control
+
+When a packet carries high operational or security risk, insert an explicit adversarial loop between execution and sealing using four distinct roles (`planner`, `worker`, `attacker`, `defender`, plus independent `reviewer`):
+
+1. **Hash-cycle ordering:** `ATTACK.md` binds `METRICS.json` and `PREREG.md` -> `DEFEND.md` binds `ATTACK.md` and local evidence -> `sealed-ops defend-check <packet>` -> `sealed-ops seal <packet>` -> `sealed-ops verify <packet> --require-review-only --require-verdict PASS --require-defend`. If a fix changes `METRICS.json`, re-run `review-gate` and issue a fresh `ATTACK.md` round rather than mutating `METRICS.json` under an old `attack_sha256`.
+2. **Severity disposition gates:** Every finding at or above `--fail-on` (default `high`; use `--strict` for `low`) requires a 1:1 disposition. `critical` findings cannot be `wont-fix` or `deferred`, and `accepted-risk` on a `critical` finding is rejected unless both an explicit human approval (`approved_by` or `approval_ref`), `residual_risk`, and `--allow-critical-accepted-risk` are supplied. `high` findings marked `wont-fix` or `deferred` require both `residual_risk` and `steering_note`.
+3. **Verdict integrity & ledger traceability:** `MITIGATED` requires all blocking findings to be `mitigated`; `FAIL` always exits non-zero. Log `*-ATTACK`, `*-DEFEND` (using `MITIGATED`, `PARTIAL`, `ACCEPTED-RISK`, or `FAIL`), `*-AUDIT`, and `*-CLOSE` rows in the hash-chained ledger. Promotion remains a separate human decision.

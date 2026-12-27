@@ -657,6 +657,24 @@ class HardeningAndAttestationTests(unittest.TestCase):
                 if k != "schema":
                     self.assertIsInstance(v, (int, float, str, bool, dict, list))
 
+        # Validate attack.schema.json and defend.schema.json structure + worked example
+        attack_schema = json.loads((repo / "schemas/attack.schema.json").read_text(encoding="utf-8"))
+        defend_schema = json.loads((repo / "schemas/defend.schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(attack_schema["type"], "object")
+        self.assertIs(attack_schema["additionalProperties"], False)
+        self.assertEqual(defend_schema["type"], "object")
+        self.assertIs(defend_schema["additionalProperties"], False)
+        self.assertIn("attack_id", attack_schema["required"])
+        self.assertIn("defend_id", defend_schema["required"])
+        self.assertIn("verdict", defend_schema["required"])
+
+        from sealed_ops import defend
+        ex_pkt = repo / "examples/attack-defend"
+        drep = defend.check_defend(ex_pkt, strict=True)
+        self.assertTrue(drep["ok"], drep["problems"])
+        vrep = packet.verify_packet(ex_pkt, require_review_only=True, require_verdict="PASS", require_defend=True)
+        self.assertTrue(vrep["ok"], vrep["problems"])
+
     def test_ssh_ed25519_attest_and_verify_signer(self):
         import shutil
         if not shutil.which("ssh-keygen"):
@@ -716,6 +734,395 @@ class HardeningAndAttestationTests(unittest.TestCase):
             )
             self.assertFalse(rep_tamper_att["ok"])
             self.assertTrue(any("SSH signature verification failed" in p for p in rep_tamper_att["problems"]))
+
+
+
+class AttackDefendTests(unittest.TestCase):
+    def _make_packet(self, root: Path, *, findings=None, dispositions=None, verdict="MITIGATED",
+                     worker="worker-agent", attacker="attacker-agent", defender="defender-agent",
+                     attack_ts="2026-12-26T18:00:00Z", defend_ts="2026-12-26T18:10:00Z",
+                     ev_bindings=None, use_json_files=False, seal=False):
+        import hashlib
+        packet.init_packet(root, job_id="AD-TEST", writer=worker, reviewer="reviewer-agent")
+        ev_dir = root / "evidence"
+        ev_dir.mkdir(exist_ok=True)
+        ev_file = ev_dir / "retest.log"
+        ev_file.write_text("retest=PASS\n", encoding="utf-8", newline="\n")
+        ev_sha = hashlib.sha256(ev_file.read_bytes()).hexdigest()
+        metrics_sha = hashlib.sha256((root / "METRICS.json").read_bytes()).hexdigest()
+        prereg_sha = hashlib.sha256((root / "PREREG.md").read_bytes()).hexdigest()
+
+        if findings is None:
+            findings = [
+                {"id": "A1", "severity": "high", "target": "METRICS.json", "claim": "Boundary check missing"}
+            ]
+        attack_obj = {
+            "attack_id": "ATTACK-AD-01",
+            "packet": str(root.name),
+            "worker": worker,
+            "attacker": attacker,
+            "metrics_sha256": metrics_sha,
+            "prereg_sha256": prereg_sha,
+            "timestamp": attack_ts,
+            "findings": findings,
+        }
+        if use_json_files:
+            atk_path = root / "ATTACK.json"
+            atk_path.write_text(json.dumps(attack_obj, indent=2) + "\n", encoding="utf-8", newline="\n")
+        else:
+            atk_path = root / "ATTACK.md"
+            atk_path.write_text(
+                "# ATTACK\n\n```json-attack\n" + json.dumps(attack_obj, indent=2) + "\n```\n",
+                encoding="utf-8", newline="\n",
+            )
+        attack_sha = hashlib.sha256(atk_path.read_bytes()).hexdigest()
+
+        if dispositions is None:
+            dispositions = [
+                {
+                    "attack_id": "A1",
+                    "disposition": "mitigated",
+                    "evidence_type": "retest-log",
+                    "evidence_location": "evidence/retest.log",
+                    "evidence_sha256": ev_sha,
+                    "residual_risk": "none",
+                    "steering_note": "Add check to next prereg",
+                }
+            ]
+        defend_obj = {
+            "defend_id": "DEFEND-AD-01",
+            "packet": str(root.name),
+            "defender": defender,
+            "responds_to": "ATTACK-AD-01",
+            "attack_sha256": attack_sha,
+            "timestamp": defend_ts,
+            "dispositions": dispositions,
+            "verdict": verdict,
+        }
+        if ev_bindings is not None:
+            defend_obj["evidence_bindings"] = ev_bindings
+        else:
+            defend_obj["evidence_bindings"] = {"evidence/retest.log": ev_sha}
+
+        if use_json_files:
+            dfd_path = root / "DEFEND.json"
+            dfd_path.write_text(json.dumps(defend_obj, indent=2) + "\n", encoding="utf-8", newline="\n")
+        else:
+            dfd_path = root / "DEFEND.md"
+            dfd_path.write_text(
+                "# DEFEND\n\n```json-defend\n" + json.dumps(defend_obj, indent=2) + "\n```\n",
+                encoding="utf-8", newline="\n",
+            )
+
+        if seal:
+            review_gate.run_review_gate(
+                root / "METRICS.json", root / "PREREG.md",
+                prereg_path=root / "PREREG.md",
+                writer=worker, reviewer="reviewer-agent",
+                out=root / "REVIEW.md",
+            )
+            packet.seal_packet(root)
+        return atk_path, dfd_path, ev_sha
+
+    def test_valid_pass_md_and_json(self):
+        from sealed_ops import defend
+        with tempfile.TemporaryDirectory() as d:
+            pk = Path(d) / "p1"
+            self._make_packet(pk)
+            rep = defend.check_defend(pk)
+            self.assertTrue(rep["ok"], rep["problems"])
+            self.assertEqual(rep["verdict"], "MITIGATED")
+            self.assertTrue(rep["identities"]["distinct"])
+            self.assertTrue(all(rep["hashes_checked"].values()))
+            self.assertEqual(rep["evidence_checked"], {"A1": True})
+
+            pk2 = Path(d) / "p2"
+            atk, dfd, _ = self._make_packet(pk2, use_json_files=True)
+            rep2 = defend.check_defend(pk2, attack_path=atk, defend_path=dfd)
+            self.assertTrue(rep2["ok"], rep2["problems"])
+
+    def test_missing_high_and_strict_medium(self):
+        from sealed_ops import defend
+        with tempfile.TemporaryDirectory() as d:
+            pk = Path(d) / "p"
+            self._make_packet(
+                pk,
+                findings=[
+                    {"id": "A1", "severity": "high", "target": "METRICS.json", "claim": "high issue"},
+                    {"id": "A2", "severity": "medium", "target": "RESULT.md", "claim": "med issue"},
+                ],
+                dispositions=[],
+            )
+            rep = defend.check_defend(pk)
+            self.assertFalse(rep["ok"])
+            self.assertEqual(rep["findings"]["unresolved_ids"], ["A1"])
+
+            rep_strict = defend.check_defend(pk, strict=True)
+            self.assertFalse(rep_strict["ok"])
+            self.assertEqual(rep_strict["findings"]["unresolved_ids"], ["A1", "A2"])
+
+    def test_critical_wont_fix_deferred_and_accepted_risk(self):
+        from sealed_ops import defend
+        with tempfile.TemporaryDirectory() as d:
+            for disp in ("wont-fix", "deferred"):
+                pk = Path(d) / f"crit-{disp}"
+                self._make_packet(
+                    pk,
+                    findings=[{"id": "C1", "severity": "critical", "target": "METRICS.json", "claim": "crit"}],
+                    dispositions=[{"attack_id": "C1", "disposition": disp, "evidence_type": "note",
+                                   "residual_risk": "critical", "steering_note": "later"}],
+                    verdict="PARTIAL",
+                )
+                rep = defend.check_defend(pk)
+                self.assertFalse(rep["ok"])
+                self.assertTrue(any("cannot have disposition" in p for p in rep["problems"]))
+
+            pk_ar = Path(d) / "crit-ar"
+            self._make_packet(
+                pk_ar,
+                findings=[{"id": "C1", "severity": "critical", "target": "METRICS.json", "claim": "crit"}],
+                dispositions=[{
+                    "attack_id": "C1",
+                    "disposition": "accepted-risk",
+                    "evidence_type": "ruling",
+                    "residual_risk": "medium",
+                    "approved_by": "human-operator",
+                }],
+                verdict="ACCEPTED-RISK",
+            )
+            rep_no_flag = defend.check_defend(pk_ar, allow_critical_accepted_risk=False)
+            self.assertFalse(rep_no_flag["ok"])
+            rep_with_flag = defend.check_defend(pk_ar, allow_critical_accepted_risk=True)
+            self.assertTrue(rep_with_flag["ok"], rep_with_flag["problems"])
+
+            # Without approval fails even with flag
+            pk_ar_no_app = Path(d) / "crit-ar-noapp"
+            self._make_packet(
+                pk_ar_no_app,
+                findings=[{"id": "C1", "severity": "critical", "target": "METRICS.json", "claim": "crit"}],
+                dispositions=[{
+                    "attack_id": "C1",
+                    "disposition": "accepted-risk",
+                    "evidence_type": "ruling",
+                    "residual_risk": "medium",
+                }],
+                verdict="ACCEPTED-RISK",
+            )
+            rep_no_app = defend.check_defend(pk_ar_no_app, allow_critical_accepted_risk=True)
+            self.assertFalse(rep_no_app["ok"])
+
+    def test_high_deferred_requires_residual_and_steering(self):
+        from sealed_ops import defend
+        with tempfile.TemporaryDirectory() as d:
+            pk_bad = Path(d) / "h-bad"
+            self._make_packet(
+                pk_bad,
+                findings=[
+                    {"id": "A1", "severity": "high", "target": "METRICS.json", "claim": "c1"},
+                    {"id": "A2", "severity": "medium", "target": "RESULT.md", "claim": "c2"},
+                ],
+                dispositions=[
+                    {"attack_id": "A1", "disposition": "deferred", "evidence_type": "ticket"},
+                ],
+                verdict="PARTIAL",
+            )
+            rep_bad = defend.check_defend(pk_bad)
+            self.assertFalse(rep_bad["ok"])
+            self.assertTrue(any("residual_risk and steering_note" in p for p in rep_bad["problems"]))
+
+            pk_ok = Path(d) / "h-ok"
+            _, _, ev_sha = self._make_packet(
+                pk_ok,
+                findings=[
+                    {"id": "A1", "severity": "high", "target": "METRICS.json", "claim": "c1"},
+                    {"id": "A2", "severity": "medium", "target": "RESULT.md", "claim": "c2"},
+                ],
+                dispositions=[
+                    {
+                        "attack_id": "A1",
+                        "disposition": "deferred",
+                        "evidence_type": "ticket",
+                        "residual_risk": "low",
+                        "steering_note": "Fix in v0.5",
+                    },
+                ],
+                verdict="PARTIAL",
+            )
+            # Add a mitigated A2 so PARTIAL verdict isn't inflated
+            dfd_text = (pk_ok / "DEFEND.md").read_text(encoding="utf-8")
+            block = dfd_text.split("```json-defend\n")[1].split("\n```")[0]
+            obj = json.loads(block)
+            obj["dispositions"].append({
+                "attack_id": "A2",
+                "disposition": "mitigated",
+                "evidence_type": "retest-log",
+                "evidence_location": "evidence/retest.log",
+                "evidence_sha256": ev_sha,
+            })
+            (pk_ok / "DEFEND.md").write_text(
+                "# DEFEND\n\n```json-defend\n" + json.dumps(obj, indent=2) + "\n```\n",
+                encoding="utf-8", newline="\n",
+            )
+            rep_ok = defend.check_defend(pk_ok)
+            self.assertTrue(rep_ok["ok"], rep_ok["problems"])
+
+    def test_identity_collision_and_placeholder(self):
+        from sealed_ops import defend
+        with tempfile.TemporaryDirectory() as d:
+            pk1 = Path(d) / "col"
+            self._make_packet(pk1, worker="Agent-A", attacker="agent-a", defender="defender-b")
+            rep1 = defend.check_defend(pk1)
+            self.assertFalse(rep1["ok"])
+            self.assertFalse(rep1["identities"]["distinct"])
+
+            pk2 = Path(d) / "ph"
+            self._make_packet(pk2, worker="worker-a", attacker="unknown", defender="defender-b")
+            rep2 = defend.check_defend(pk2)
+            self.assertFalse(rep2["ok"])
+            self.assertFalse(rep2["identities"]["distinct"])
+
+    def test_hash_mismatches(self):
+        from sealed_ops import defend
+        with tempfile.TemporaryDirectory() as d:
+            pk = Path(d) / "hm"
+            self._make_packet(pk)
+            # Mutate METRICS.json, PREREG.md, and evidence/retest.log after ATTACK/DEFEND
+            (pk / "METRICS.json").write_text('{"schema":"sealed-ops.metrics/v1","x":1}\n', encoding="utf-8", newline="\n")
+            (pk / "PREREG.md").write_text("# tampered\n", encoding="utf-8", newline="\n")
+            (pk / "evidence/retest.log").write_text("tampered\n", encoding="utf-8", newline="\n")
+            (pk / "ATTACK.md").write_text((pk / "ATTACK.md").read_text(encoding="utf-8") + "\n# extra\n", encoding="utf-8", newline="\n")
+            rep = defend.check_defend(pk)
+            self.assertFalse(rep["ok"])
+            self.assertFalse(rep["hashes_checked"]["ATTACK"])
+            self.assertFalse(rep["hashes_checked"]["METRICS.json"])
+            self.assertFalse(rep["hashes_checked"]["PREREG.md"])
+            self.assertFalse(rep["hashes_checked"]["evidence_bindings"])
+            self.assertFalse(rep["evidence_checked"]["A1"])
+
+    def test_path_traversal_and_symlink_escape(self):
+        from sealed_ops import defend
+        with tempfile.TemporaryDirectory() as d:
+            outside = Path(d) / "outside.txt"
+            outside.write_text("secret\n", encoding="utf-8", newline="\n")
+            import hashlib
+            out_sha = hashlib.sha256(outside.read_bytes()).hexdigest()
+
+            pk1 = Path(d) / "trav"
+            self._make_packet(
+                pk1,
+                dispositions=[{
+                    "attack_id": "A1",
+                    "disposition": "mitigated",
+                    "evidence_type": "log",
+                    "evidence_location": "../outside.txt",
+                    "evidence_sha256": out_sha,
+                }],
+                ev_bindings={"../outside.txt": out_sha},
+            )
+            rep1 = defend.check_defend(pk1)
+            self.assertFalse(rep1["ok"])
+            self.assertFalse(rep1["evidence_checked"]["A1"])
+            self.assertFalse(rep1["hashes_checked"]["evidence_bindings"])
+
+            if os.name != "nt":
+                pk2 = Path(d) / "sym"
+                self._make_packet(pk2)
+                sym = pk2 / "evidence" / "link.log"
+                sym.symlink_to(outside)
+                dfd_text = (pk2 / "DEFEND.md").read_text(encoding="utf-8")
+                block = dfd_text.split("```json-defend\n")[1].split("\n```")[0]
+                obj = json.loads(block)
+                obj["dispositions"][0]["evidence_location"] = "evidence/link.log"
+                obj["dispositions"][0]["evidence_sha256"] = out_sha
+                obj["evidence_bindings"] = {"evidence/link.log": out_sha}
+                (pk2 / "DEFEND.md").write_text(
+                    "# DEFEND\n\n```json-defend\n" + json.dumps(obj, indent=2) + "\n```\n",
+                    encoding="utf-8", newline="\n",
+                )
+                rep2 = defend.check_defend(pk2)
+                self.assertFalse(rep2["ok"])
+                self.assertFalse(rep2["evidence_checked"]["A1"])
+
+    def test_self_citation_rejected(self):
+        from sealed_ops import defend
+        import hashlib
+        with tempfile.TemporaryDirectory() as d:
+            pk = Path(d) / "sc"
+            atk, dfd, _ = self._make_packet(pk)
+            atk_sha = hashlib.sha256(atk.read_bytes()).hexdigest()
+            dfd_text = dfd.read_text(encoding="utf-8")
+            block = dfd_text.split("```json-defend\n")[1].split("\n```")[0]
+            obj = json.loads(block)
+            obj["dispositions"][0]["evidence_location"] = "ATTACK.md"
+            obj["dispositions"][0]["evidence_sha256"] = atk_sha
+            dfd.write_text("# DEFEND\n\n```json-defend\n" + json.dumps(obj, indent=2) + "\n```\n",
+                           encoding="utf-8", newline="\n")
+            rep = defend.check_defend(pk)
+            self.assertFalse(rep["ok"])
+            self.assertTrue(any("self-citation" in p for p in rep["problems"]))
+
+    def test_duplicate_json_keys_rejected(self):
+        from sealed_ops import defend
+        with tempfile.TemporaryDirectory() as d:
+            pk = Path(d) / "dup"
+            self._make_packet(pk)
+            (pk / "DEFEND.md").write_text(
+                '# DEFEND\n\n```json-defend\n{"verdict":"FAIL","verdict":"MITIGATED"}\n```\n',
+                encoding="utf-8", newline="\n",
+            )
+            with self.assertRaises(defend.DefendParseError):
+                defend.check_defend(pk)
+
+    def test_verdict_inflation_and_stale_timestamp(self):
+        from sealed_ops import defend
+        with tempfile.TemporaryDirectory() as d:
+            pk = Path(d) / "vi"
+            _, _, ev_sha = self._make_packet(
+                pk,
+                dispositions=[{
+                    "attack_id": "A1",
+                    "disposition": "partial",
+                    "evidence_type": "log",
+                    "evidence_location": "evidence/retest.log",
+                    "evidence_sha256": ev_sha if False else "0" * 64,
+                }],
+                verdict="MITIGATED",
+                attack_ts="2026-12-26T18:10:00Z",
+                defend_ts="2026-12-26T18:00:00Z",
+            )
+            rep = defend.check_defend(pk)
+            self.assertFalse(rep["ok"])
+            self.assertTrue(any("verdict inflation" in p for p in rep["problems"]))
+            self.assertTrue(any("stale defend timestamp" in p for p in rep["problems"]))
+
+    def test_verify_require_defend_and_mitigated_ledger_row(self):
+        with tempfile.TemporaryDirectory() as d:
+            pk = Path(d) / "vr"
+            self._make_packet(pk, seal=True)
+            v_ok = packet.verify_packet(pk, require_review_only=True, require_verdict="PASS", require_defend=True)
+            self.assertTrue(v_ok["ok"], v_ok["problems"])
+            self.assertTrue(v_ok["defend_binding"]["ok"])
+
+            # Packet without ATTACK/DEFEND still passes without --require-defend, fails with it
+            pk_plain = Path(d) / "plain"
+            packet.init_packet(pk_plain, job_id="PLAIN-1")
+            review_gate.run_review_gate(
+                pk_plain / "METRICS.json", pk_plain / "PREREG.md",
+                writer="worker-role", reviewer="independent-auditor", out=pk_plain / "REVIEW.md",
+            )
+            packet.seal_packet(pk_plain)
+            self.assertTrue(packet.verify_packet(pk_plain, require_review_only=True)["ok"])
+            v_fail = packet.verify_packet(pk_plain, require_review_only=True, require_defend=True)
+            self.assertFalse(v_fail["ok"])
+            self.assertFalse(v_fail["defend_binding"]["ok"])
+
+            # MITIGATED ledger row appends and verifies cleanly
+            lp = Path(d) / "LANE-LEDGER.md"
+            ledger.append_row(lp, job_id="EVAL-42-ATTACK", owner="attacker-agent", status="PASS", notes="findings=1")
+            ledger.append_row(lp, job_id="EVAL-42-DEFEND", owner="defender-agent", status="MITIGATED", notes="all closed")
+            lrep = ledger.verify_ledger(lp)
+            self.assertTrue(lrep["ok"], lrep["problems"])
+            self.assertEqual(lrep["rows"], 2)
 
 
 if __name__ == "__main__":

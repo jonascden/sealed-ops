@@ -193,5 +193,53 @@ class GoPythonParityTests(unittest.TestCase):
             self.assertEqual(jp["attestation"]["subjects_verified"], 4)
 
 
+    def test_defend_check_and_verify_require_defend_parity(self):
+        # 1. Worked example passes identically in Go and Python
+        ex = REPO / "examples" / "attack-defend"
+        pg = self.run_go("defend-check", str(ex), "--strict", "--json")
+        pp = self.run_py("defend-check", str(ex), "--strict", "--json")
+        self.assertEqual(pg.returncode, 0, pg.stdout + pg.stderr)
+        self.assertEqual(pp.returncode, 0, pp.stdout + pp.stderr)
+        self.assertEqual(json.loads(pg.stdout), json.loads(pp.stdout))
+
+        vg = self.run_go("verify", str(ex), "--require-review-only", "--require-verdict", "PASS", "--require-defend", "--json")
+        vp = self.run_py("verify", str(ex), "--require-review-only", "--require-verdict", "PASS", "--require-defend", "--json")
+        self.assertEqual(vg.returncode, 0, vg.stdout + vg.stderr)
+        self.assertEqual(vp.returncode, 0, vp.stdout + vp.stderr)
+        self.assertEqual(json.loads(vg.stdout)["defend_binding"], json.loads(vp.stdout)["defend_binding"])
+
+        # 2. Failure scenarios produce identical exit codes and structured JSON fields
+        import hashlib
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            # Duplicate JSON key -> exit 2 in both
+            pk_dup = d / "dup"
+            shutil.copytree(ex, pk_dup)
+            (pk_dup / "DEFEND.md").write_text(
+                '# D\n\n```json-defend\n{"verdict":"FAIL","verdict":"MITIGATED"}\n```\n',
+                encoding="utf-8", newline="\n",
+            )
+            dg = self.run_go("defend-check", str(pk_dup), "--json")
+            dp = self.run_py("defend-check", str(pk_dup), "--json")
+            self.assertEqual(dg.returncode, 2)
+            self.assertEqual(dp.returncode, 2)
+
+            # Mutated evidence + stale timestamp + identity collision + missing high -> exit 1 & matching JSON
+            pk_fail = d / "fail"
+            shutil.copytree(ex, pk_fail)
+            (pk_fail / "evidence" / "a1-retest.log").write_text("tampered\n", encoding="utf-8", newline="\n")
+            atk_text = (pk_fail / "ATTACK.md").read_text(encoding="utf-8")
+            atk_text = atk_text.replace('"attacker": "attacker-agent"', '"attacker": "worker-agent"')
+            atk_text = atk_text.replace("2026-12-26T18:00:00Z", "2026-12-26T19:00:00Z")
+            (pk_fail / "ATTACK.md").write_text(atk_text, encoding="utf-8", newline="\n")
+            fg = self.run_go("defend-check", str(pk_fail), "--json")
+            fp = self.run_py("defend-check", str(pk_fail), "--json")
+            self.assertEqual(fg.returncode, 1)
+            self.assertEqual(fp.returncode, 1)
+            jg, jp = json.loads(fg.stdout), json.loads(fp.stdout)
+            for key in ("ok", "verdict", "identities", "hashes_checked", "findings", "evidence_checked"):
+                self.assertEqual(jg[key], jp[key], f"mismatch on key {key}: go={jg[key]} py={jp[key]}")
+
+
 if __name__ == "__main__":
     unittest.main()
