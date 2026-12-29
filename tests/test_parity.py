@@ -241,5 +241,95 @@ class GoPythonParityTests(unittest.TestCase):
                 self.assertEqual(jg[key], jp[key], f"mismatch on key {key}: go={jg[key]} py={jp[key]}")
 
 
+    def test_v050_synthesis_lint_next_status_report_and_role_parity(self):
+        repo = Path(__file__).resolve().parent.parent
+        ex = repo / "examples" / "attack-defend-synthesis"
+
+        # 1. synthesis-check pass parity
+        sg = self.run_go("synthesis-check", str(ex), "--json")
+        sp = self.run_py("synthesis-check", str(ex), "--json")
+        self.assertEqual(sg.returncode, 0, sg.stdout + sg.stderr)
+        self.assertEqual(sp.returncode, 0, sp.stdout + sp.stderr)
+        self.assertEqual(json.loads(sg.stdout), json.loads(sp.stdout))
+
+        # 2. verify --require-synthesis pass parity
+        vg = self.run_go("verify", str(ex), "--require-review-only", "--require-verdict", "PASS", "--require-defend", "--require-synthesis", "--json")
+        vp = self.run_py("verify", str(ex), "--require-review-only", "--require-verdict", "PASS", "--require-defend", "--require-synthesis", "--json")
+        self.assertEqual(vg.returncode, 0, vg.stdout + vg.stderr)
+        self.assertEqual(vp.returncode, 0, vp.stdout + vp.stderr)
+        self.assertEqual(json.loads(vg.stdout)["synthesis_binding"], json.loads(vp.stdout)["synthesis_binding"])
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+
+            # 3. synthesis-check fail parity (identity collision -> exit 1)
+            pk_bad = d / "synth-bad"
+            shutil.copytree(ex, pk_bad)
+            stxt = (pk_bad / "SYNTHESIZER.md").read_text(encoding="utf-8")
+            (pk_bad / "SYNTHESIZER.md").write_text(
+                stxt.replace('"synthesizer": "synthesizer-agent"', '"synthesizer": "worker-agent"'),
+                encoding="utf-8", newline="\n",
+            )
+            bg = self.run_go("synthesis-check", str(pk_bad), "--json")
+            bp = self.run_py("synthesis-check", str(pk_bad), "--json")
+            self.assertEqual(bg.returncode, 1)
+            self.assertEqual(bp.returncode, 1)
+            jg, jp = json.loads(bg.stdout), json.loads(bp.stdout)
+            for k in ("ok", "verdict", "parse_status", "probes_verdict", "identities", "hashes_checked", "triggers"):
+                self.assertEqual(jg[k], jp[k], f"synthesis-check mismatch on {k}")
+
+            # 4. init --role parity
+            ig = self.run_go("init", str(d / "go-role"), "--job-id", "ROLE-1", "--role", "attacker", "--json")
+            ip = self.run_py("init", str(d / "py-role"), "--job-id", "ROLE-1", "--role", "attacker", "--json")
+            self.assertEqual(ig.returncode, 0, ig.stderr)
+            self.assertEqual(ip.returncode, 0, ip.stderr)
+            self.assertEqual(json.loads(ig.stdout)["created"], json.loads(ip.stdout)["created"])
+            self.assertEqual(json.loads(ig.stdout)["role"], json.loads(ip.stdout)["role"])
+            self.assertEqual((d / "go-role" / "ROLE.md").read_text(encoding="utf-8"), (d / "py-role" / "ROLE.md").read_text(encoding="utf-8"))
+
+            # 5. lint pass & fail parity
+            lg_ok = self.run_go("lint", str(ex), "--json")
+            lp_ok = self.run_py("lint", str(ex), "--json")
+            self.assertEqual(lg_ok.returncode, 0)
+            self.assertEqual(lp_ok.returncode, 0)
+            self.assertEqual(json.loads(lg_ok.stdout), json.loads(lp_ok.stdout))
+
+            pk_lint = d / "lint-fail"
+            self.run_py("init", str(pk_lint), "--job-id", "LINT-1")
+            (pk_lint / "leak.txt").write_text("ip=10.20.30.40\nhome=/home/user1/secret\n", encoding="utf-8", newline="\n")
+            lg_f = self.run_go("lint", str(pk_lint), "--json")
+            lp_f = self.run_py("lint", str(pk_lint), "--json")
+            self.assertEqual(lg_f.returncode, 1)
+            self.assertEqual(lp_f.returncode, 1)
+            self.assertEqual(json.loads(lg_f.stdout), json.loads(lp_f.stdout))
+
+            # 6. next parity
+            ng = self.run_go("next", str(ex), "--json")
+            np_ = self.run_py("next", str(ex), "--json")
+            self.assertEqual(ng.returncode, 0)
+            self.assertEqual(np_.returncode, 0)
+            self.assertEqual(json.loads(ng.stdout), json.loads(np_.stdout))
+
+            # 7. status parity (ignoring age_seconds 1s clock skew)
+            stg = self.run_go("status", str(repo / "examples"), "--json")
+            stp = self.run_py("status", str(repo / "examples"), "--json")
+            self.assertEqual(stg.returncode, 0)
+            self.assertEqual(stp.returncode, 0)
+            jsg, jsp = json.loads(stg.stdout), json.loads(stp.stdout)
+            for p in jsg["packets"] + jsp["packets"]:
+                p.pop("age_seconds", None)
+            self.assertEqual(jsg, jsp)
+
+            # 8. report parity
+            led = d / "LANE-LEDGER.md"
+            self.run_py("prereg", str(ex / "PREREG.md"), "--ledger", str(led), "--job-id", "P-1-PREREG", "--owner", "worker-agent", "--timestamp", "2026-12-27T12:00:00Z")
+            self.run_py("ledger-append", str(led), "--job-id", "P-1-CLOSE", "--owner", "human-approver", "--status", "PASS", "--notes", "ok", "--timestamp", "2026-12-27T12:30:00Z")
+            rg = self.run_go("report", str(led), "--packets", str(repo / "examples"), "--json")
+            rp = self.run_py("report", str(led), "--packets", str(repo / "examples"), "--json")
+            self.assertEqual(rg.returncode, 0, rg.stderr)
+            self.assertEqual(rp.returncode, 0, rp.stderr)
+            self.assertEqual(json.loads(rg.stdout), json.loads(rp.stdout))
+
+
 if __name__ == "__main__":
     unittest.main()

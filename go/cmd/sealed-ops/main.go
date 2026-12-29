@@ -104,7 +104,12 @@ func usage() {
 	fmt.Println("  prereg         hash PREREG.md (and optional gates.json) and log a PREREG commitment row")
 	fmt.Println("  seal           write an LF-only SHA256SUMS manifest for a packet")
 	fmt.Println("  verify         strictly read-only packet verification (verdict, hashes, optional SSH signer)")
-	fmt.Println("  defend-check   verify Attack/Defend hash bindings, identities, dispositions, and evidence")
+	fmt.Println("  defend-check    verify Attack/Defend hash bindings, identities, dispositions, and evidence")
+	fmt.Println("  synthesis-check verify optional UNCERTAINTY_PROBES + SYNTHESIZER sidecars")
+	fmt.Println("  lint            security lint a packet before sealing")
+	fmt.Println("  next            print the single next command a packet needs")
+	fmt.Println("  status          one-shot fleet view of packets under a root")
+	fmt.Println("  report          compute effectiveness metrics from a ledger")
 	fmt.Println("  attest         generate an in-toto Statement v1 attestation (optionally SSH-signed)")
 	fmt.Println("  review-gate    independent, artifact-grounded review")
 	fmt.Println("  ledger-append  append one hash-chained row to the locked append-only ledger")
@@ -135,6 +140,7 @@ func run(args []string) int {
 		jobID := fs.String("job-id", "", "job identifier")
 		writer := fs.String("writer", "worker-role", "writer role")
 		reviewer := fs.String("reviewer", "independent-auditor", "reviewer role")
+		role := fs.String("role", "", "add role-scoped ROLE.md (worker, reviewer, attacker, defender, synthesizer)")
 		force := fs.Bool("force", false, "overwrite existing files")
 		asJSON := fs.Bool("json", false, "print JSON")
 		if err := fs.Parse(reorderFlags(fs, rest)); err != nil {
@@ -144,7 +150,7 @@ func run(args []string) int {
 			emitError("ERROR", "init requires <packet-dir>", *asJSON)
 			return 2
 		}
-		res, err := ops.InitPacket(fs.Arg(0), *jobID, *writer, *reviewer, *force)
+		res, err := ops.InitPacketWithRole(fs.Arg(0), *jobID, *writer, *reviewer, *role, *force)
 		if err != nil {
 			emitError("ERROR", err.Error(), *asJSON)
 			return 2
@@ -228,6 +234,7 @@ func run(args []string) int {
 		allowedSigners := fs.String("allowed-signers", "", "path to OpenSSH allowed_signers file")
 		attPath := fs.String("attestation", "", "path to ATTESTATION.json")
 		reqDefend := fs.Bool("require-defend", false, "require passing defend-check on packet")
+		reqSynth := fs.Bool("require-synthesis", false, "require passing synthesis-check on packet")
 		pinned := fs.String("pinned-inputs", "", "JSON string or path to pinned inputs")
 		var maxExt stringSlice
 		fs.Var(&maxExt, "max-ext", "extension cap .EXT=N")
@@ -247,6 +254,7 @@ func run(args []string) int {
 			AllowedSigners:    *allowedSigners,
 			AttestationPath:   *attPath,
 			RequireDefend:     *reqDefend,
+			RequireSynthesis:  *reqSynth,
 			PinnedInputs:      *pinned,
 			MaxExt:            maxExt,
 		})
@@ -276,6 +284,9 @@ func run(args []string) int {
 			}
 			if rep.DefendBinding != nil {
 				fmt.Printf("defend verdict: %s (ok: %v)\n", rep.DefendBinding.Verdict, rep.DefendBinding.OK)
+			}
+			if rep.SynthesisBinding != nil {
+				fmt.Printf("synthesis verdict: %s (ok: %v)\n", rep.SynthesisBinding.Verdict, rep.SynthesisBinding.Ok)
 			}
 			for _, p := range rep.PinnedInputs {
 				fmt.Printf("pinned input %s: %s\n", p.Status, p.Path)
@@ -351,6 +362,181 @@ func run(args []string) int {
 			return 0
 		}
 		return 1
+
+	case "synthesis-check":
+		fs := flag.NewFlagSet("synthesis-check", flag.ContinueOnError)
+		probesPath := fs.String("probes", "", "override UNCERTAINTY_PROBES.md/.json path")
+		synthPath := fs.String("synthesizer", "", "override SYNTHESIZER.md/.json path")
+		worker := fs.String("worker", "", "override worker identity")
+		asJSON := fs.Bool("json", false, "print JSON")
+		if err := fs.Parse(reorderFlags(fs, rest)); err != nil {
+			return 2
+		}
+		if fs.NArg() != 1 {
+			emitError("ERROR", "synthesis-check requires <packet-dir>", *asJSON)
+			return 2
+		}
+		rep, err := ops.CheckSynthesis(ops.SynthesisOptions{
+			PacketDir:       fs.Arg(0),
+			ProbesPath:      *probesPath,
+			SynthesizerPath: *synthPath,
+			WorkerOverride:  *worker,
+		})
+		if err != nil {
+			emitError("ERROR", err.Error(), *asJSON)
+			return 2
+		}
+		if *asJSON {
+			printJSON(rep)
+		} else {
+			fmt.Printf("verdict: %s (parse_status: %s)\n", rep.Verdict, rep.ParseStatus)
+			if rep.ProbesVerdict != "" {
+				fmt.Printf("probes verdict: %s\n", rep.ProbesVerdict)
+			}
+			fmt.Printf("identities: worker=%s synthesizer=%s (distinct: %v)\n",
+				rep.Identities.Worker, rep.Identities.Synthesizer, rep.Identities.Distinct)
+			for _, prob := range rep.Problems {
+				fmt.Printf("PROBLEM: %s\n", prob)
+			}
+			if rep.Ok {
+				fmt.Println("SYNTHESIS-CHECK: PASS")
+			} else {
+				fmt.Println("SYNTHESIS-CHECK: FAIL")
+			}
+		}
+		if rep.Ok {
+			return 0
+		}
+		return 1
+
+	case "lint":
+		fs := flag.NewFlagSet("lint", flag.ContinueOnError)
+		maxBytes := fs.Int64("max-bytes", ops.DefaultMaxBytes, "max file size in bytes (default: 5242880)")
+		asJSON := fs.Bool("json", false, "print JSON")
+		if err := fs.Parse(reorderFlags(fs, rest)); err != nil {
+			return 2
+		}
+		if fs.NArg() != 1 {
+			emitError("ERROR", "lint requires <packet-dir>", *asJSON)
+			return 2
+		}
+		rep, err := ops.LintPacket(fs.Arg(0), *maxBytes)
+		if err != nil {
+			emitError("ERROR", err.Error(), *asJSON)
+			return 2
+		}
+		if *asJSON {
+			printJSON(rep)
+		} else {
+			for _, f := range rep.Findings {
+				loc := f.File
+				if f.Line > 0 {
+					loc = fmt.Sprintf("%s:%d", f.File, f.Line)
+				}
+				fmt.Printf("[%s] %s: %s\n", f.Rule, loc, f.Message)
+			}
+			status := "FAIL"
+			if rep.Ok {
+				status = "PASS"
+			}
+			fmt.Printf("LINT: %s (%d files, %d findings)\n", status, rep.FilesScanned, len(rep.Findings))
+		}
+		if rep.Ok {
+			return 0
+		}
+		return 1
+
+	case "next":
+		fs := flag.NewFlagSet("next", flag.ContinueOnError)
+		asJSON := fs.Bool("json", false, "print JSON")
+		if err := fs.Parse(reorderFlags(fs, rest)); err != nil {
+			return 2
+		}
+		if fs.NArg() != 1 {
+			emitError("ERROR", "next requires <packet-dir>", *asJSON)
+			return 2
+		}
+		rep, err := ops.NextStep(fs.Arg(0))
+		if err != nil {
+			emitError("ERROR", err.Error(), *asJSON)
+			return 2
+		}
+		if *asJSON {
+			printJSON(rep)
+		} else {
+			fmt.Printf("stage: %s\n", rep.Stage)
+			fmt.Printf("reason: %s\n", rep.Reason)
+			fmt.Printf("next: %s\n", rep.Command)
+		}
+		return 0
+
+	case "status":
+		fs := flag.NewFlagSet("status", flag.ContinueOnError)
+		ledgerPath := fs.String("ledger", "", "optional LANE-LEDGER.md path")
+		asMD := fs.Bool("md", false, "print status as Markdown")
+		asJSON := fs.Bool("json", false, "print JSON")
+		if err := fs.Parse(reorderFlags(fs, rest)); err != nil {
+			return 2
+		}
+		if fs.NArg() != 1 {
+			emitError("ERROR", "status requires <root-dir>", *asJSON)
+			return 2
+		}
+		rep, err := ops.FleetStatus(fs.Arg(0), *ledgerPath)
+		if err != nil {
+			emitError("ERROR", err.Error(), *asJSON)
+			return 2
+		}
+		if *asJSON {
+			printJSON(rep)
+		} else if *asMD {
+			fmt.Print(ops.FormatStatusMD(rep))
+		} else {
+			if rep.Ledger != nil {
+				head := "-"
+				if rep.Ledger.HeadSHA256 != nil && *rep.Ledger.HeadSHA256 != "" {
+					head = *rep.Ledger.HeadSHA256
+				}
+				fmt.Printf("ledger: %s rows=%d ok=%v head=%s\n", rep.Ledger.Path, rep.Ledger.Rows, rep.Ledger.Ok, head)
+			}
+			for _, p := range rep.Packets {
+				v := p.Verdict
+				if v == "" {
+					v = "-"
+				}
+				fmt.Printf("%s | %s | stage=%s | verdict=%s | problems=%d | next=%s\n",
+					p.Path, p.JobID, p.Stage, v, len(p.Problems), p.NextStep)
+			}
+			fmt.Printf("STATUS: %d packet(s), %d with problems\n", rep.Summary.Total, rep.Summary.WithProblems)
+		}
+		return 0
+
+	case "report":
+		fs := flag.NewFlagSet("report", flag.ContinueOnError)
+		since := fs.String("since", "", "filter rows on or after UTC date")
+		packetsRoot := fs.String("packets", "", "optional packets root")
+		asMD := fs.Bool("md", false, "print report as Markdown")
+		asJSON := fs.Bool("json", false, "print JSON")
+		if err := fs.Parse(reorderFlags(fs, rest)); err != nil {
+			return 2
+		}
+		if fs.NArg() != 1 {
+			emitError("ERROR", "report requires <ledger-path>", *asJSON)
+			return 2
+		}
+		rep, err := ops.LedgerReport(fs.Arg(0), *since, *packetsRoot)
+		if err != nil {
+			emitError("ERROR", err.Error(), *asJSON)
+			return 2
+		}
+		if *asJSON {
+			printJSON(rep)
+		} else if *asMD {
+			fmt.Print(ops.FormatReportMD(rep))
+		} else {
+			fmt.Print(ops.FormatReportMD(rep))
+		}
+		return 0
 
 	case "attest":
 		fs := flag.NewFlagSet("attest", flag.ContinueOnError)

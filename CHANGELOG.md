@@ -2,6 +2,25 @@
 
 All notable changes to `sealed-ops` are documented here.
 
+## [0.5.0] - 2026-12-28
+
+### Added
+- **Operator toolsets (full Go + Python parity):**
+  - `sealed-ops status <root> [--ledger <path>] [--json|--md]`: one-shot fleet view across packets (stage, verdict, roles, age, blockers, next step) plus optional ledger chain state.
+  - `sealed-ops report <ledger> [--since <UTC date>] [--packets <root>] [--json|--md]`: effectiveness metrics from the ledger (rows by status/owner, first-pass gate rate, review rejection rate, attack findings by severity, median prereg-to-close time, reopen count, reviewer-catch rate) with documented definitions and explicit `null` when not derivable.
+  - `sealed-ops lint <packet> [--max-bytes 5242880] [--json]`: pre-seal security lint for secrets/tokens/PEM keys, private IPv4 ranges, absolute home paths, oversized files, and CR bytes (supports inline `sealed-ops: lint-ignore`).
+  - `sealed-ops next <packet> [--json]`: deterministic single next command with pre-filled flags.
+  - `sealed-ops init --role worker|reviewer|attacker|defender|synthesizer`: adds a role-scoped `ROLE.md` contract stating what the role may write and must never touch.
+- **Trigger-gated Synthesizer + Uncertainty-Probes contract (`synthesis-check` + `verify --require-synthesis`):**
+  - Added Draft 2020-12 schemas `schemas/uncertainty-probes.schema.json` and `schemas/synthesizer.schema.json` (`additionalProperties: false`).
+  - Implemented `synthesis-check` and opt-in `verify --require-synthesis` in both Go and Python: paired `weaken` + `strengthen` probes, trigger-gated activation, Position-2 antagonistic arbitrator independence (`synthesizer != writer/worker/attacker/defender`, and distinct from `reviewer` by default), transitive SHA-256 bindings, timestamp monotonicity, Retry-on-Truncation Guard (`finish_reason == "length"` -> `INFRA_TRUNCATION` / `UNSCORED`), and calibration-leg rules.
+  - Added templates `docs/TEMPLATES/UNCERTAINTY_PROBES.template.md`, `docs/TEMPLATES/SYNTHESIZER.template.md`, and sealed worked example `examples/attack-defend-synthesis/`.
+- **Static Landing Page & Ops Dashboard (`site/`):** Dark-glass 3D CSS dashboard with static SVG fallbacks, client-side `status --json` / `report --json` file loader, sample feeds generated from repo examples, and `.github/workflows/pages.yml` for GitHub Pages deployment.
+
+### Changed
+- Restructured `README.md` into a 60-second quick start, three operator toolsets (Plan & Run, Review & Defend, Audit), and one consolidated vendor-neutral `AGENTS.md` snippet.
+- Updated `docs/PACKET-SPEC.md`, `docs/GOVERNANCE-PLAYBOOK.md`, and `docs/THREAT-MODEL.md` for v0.5.0.
+
 ## [0.4.0] - 2026-12-26
 
 ### Added

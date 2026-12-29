@@ -548,6 +548,7 @@ type VerifyOptions struct {
 	AllowedSigners    string
 	AttestationPath   string
 	RequireDefend     bool
+	RequireSynthesis  bool
 	PinnedInputs      string
 	MaxExt            []string
 }
@@ -569,6 +570,7 @@ type VerifyReport struct {
 	ReviewBinding      *ReviewBindingReport   `json:"review_binding,omitempty"`
 	Attestation        *AttestationVerifyInfo `json:"attestation,omitempty"`
 	DefendBinding      *DefendReport          `json:"defend_binding,omitempty"`
+	SynthesisBinding   *SynthesisReport       `json:"synthesis_binding,omitempty"`
 }
 
 // VerifyPacket performs strictly read-only, streaming verification of a packet.
@@ -855,6 +857,29 @@ func VerifyPacketWithOptions(packetDir string, opts VerifyOptions) (*VerifyRepor
 		if !drep.OK {
 			for _, prob := range drep.Problems {
 				rep.Problems = append(rep.Problems, "defend-check: "+prob)
+			}
+		}
+	}
+
+	if opts.RequireSynthesis {
+		srep, serr := CheckSynthesis(SynthesisOptions{PacketDir: packetDir})
+		if serr != nil {
+			srep = &SynthesisReport{
+				HashesChecked: map[string]bool{},
+				Identities:    SynthesisIdentities{},
+				Ok:            false,
+				ParseStatus:   "",
+				ProbesVerdict: "",
+				Problems:      []string{serr.Error()},
+				RetriesCount:  0,
+				Triggers:      []string{},
+				Verdict:       "",
+			}
+		}
+		rep.SynthesisBinding = srep
+		if !srep.Ok {
+			for _, prob := range srep.Problems {
+				rep.Problems = append(rep.Problems, "synthesis-check: "+prob)
 			}
 		}
 	}

@@ -1125,5 +1125,220 @@ class AttackDefendTests(unittest.TestCase):
             self.assertEqual(lrep["rows"], 2)
 
 
+
+class TestV050SynthesisAndOperatorTools(unittest.TestCase):
+    def setUp(self):
+        self.repo = Path(__file__).resolve().parent.parent
+        self.ex_synth = self.repo / "examples" / "attack-defend-synthesis"
+
+    def test_v050_schemas_draft2020_and_closed(self):
+        for name in ("uncertainty-probes.schema.json", "synthesizer.schema.json"):
+            p = self.repo / "schemas" / name
+            self.assertTrue(p.is_file(), f"missing schema {p}")
+            data = json.loads(p.read_text(encoding="utf-8"))
+            self.assertIn("2020-12", data.get("$schema", ""))
+            self.assertIs(data.get("additionalProperties"), False)
+
+    def test_example_attack_defend_synthesis_passes(self):
+        from sealed_ops import synthesis
+
+        rep = synthesis.check_synthesis(self.ex_synth)
+        self.assertTrue(rep["ok"], rep["problems"])
+        self.assertEqual(rep["verdict"], "UPHOLD")
+        self.assertEqual(rep["probes_verdict"], "RESISTED_BOTH")
+        self.assertEqual(rep["retries_count"], 1)
+
+        vrep = packet.verify_packet(
+            self.ex_synth,
+            require_review_only=True,
+            require_verdict="PASS",
+            require_defend=True,
+            require_synthesis=True,
+        )
+        self.assertTrue(vrep["ok"], vrep["problems"])
+        self.assertTrue(vrep["synthesis_binding"]["ok"])
+
+    def test_synthesis_negative_cases(self):
+        import shutil
+        from sealed_ops import synthesis
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+
+            # 1. Missing strengthen probe
+            pk1 = d / "no-strengthen"
+            shutil.copytree(self.ex_synth, pk1)
+            ptxt = (pk1 / "UNCERTAINTY_PROBES.md").read_text(encoding="utf-8")
+            ptxt = ptxt.replace('"framing": "strengthen"', '"framing": "weaken"')
+            (pk1 / "UNCERTAINTY_PROBES.md").write_text(ptxt, encoding="utf-8", newline="\n")
+            rep1 = synthesis.check_synthesis(pk1)
+            self.assertFalse(rep1["ok"])
+            self.assertTrue(any("strengthen" in p for p in rep1["problems"]))
+
+            # 2. Synthesizer == worker, reviewer collision, and reviewer_distinct_required=false
+            pk2 = d / "id-collision"
+            shutil.copytree(self.ex_synth, pk2)
+            stxt = (pk2 / "SYNTHESIZER.md").read_text(encoding="utf-8")
+            (pk2 / "SYNTHESIZER.md").write_text(
+                stxt.replace('"synthesizer": "synthesizer-agent"', '"synthesizer": "worker-agent"'),
+                encoding="utf-8", newline="\n",
+            )
+            rep2 = synthesis.check_synthesis(pk2)
+            self.assertFalse(rep2["ok"])
+            self.assertFalse(rep2["identities"]["distinct"])
+
+            # Reviewer collision fails by default, passes when reviewer_distinct_required=false
+            (pk2 / "SYNTHESIZER.md").write_text(
+                stxt.replace('"synthesizer": "synthesizer-agent"', '"synthesizer": "reviewer-agent"'),
+                encoding="utf-8", newline="\n",
+            )
+            rep2b = synthesis.check_synthesis(pk2)
+            self.assertFalse(rep2b["ok"])
+            (pk2 / "SYNTHESIZER.md").write_text(
+                stxt.replace('"synthesizer": "synthesizer-agent"', '"synthesizer": "reviewer-agent"')
+                    .replace('"reviewer_distinct_required": true', '"reviewer_distinct_required": false'),
+                encoding="utf-8", newline="\n",
+            )
+            rep2c = synthesis.check_synthesis(pk2)
+            self.assertTrue(rep2c["ok"], rep2c["problems"])
+
+            # 3. Truncation with OK / scored verdict + exhausted retry + pending leg marked keep
+            pk3 = d / "trunc-and-legs"
+            shutil.copytree(self.ex_synth, pk3)
+            stxt3 = (pk3 / "SYNTHESIZER.md").read_text(encoding="utf-8")
+            stxt3 = stxt3.replace('"finish_reason": "stop"', '"finish_reason": "length"')
+            stxt3 = stxt3.replace('"action": "retry-higher-budget"', '"action": "exhausted"')
+            stxt3 = stxt3.replace('"keep_drop": "unscored"', '"keep_drop": "keep"')
+            (pk3 / "SYNTHESIZER.md").write_text(stxt3, encoding="utf-8", newline="\n")
+            rep3 = synthesis.check_synthesis(pk3)
+            self.assertFalse(rep3["ok"])
+            self.assertTrue(any("INFRA_TRUNCATION" in p for p in rep3["problems"]))
+            self.assertTrue(any("exhausted" in p for p in rep3["problems"]))
+            self.assertTrue(any("pending" in p for p in rep3["problems"]))
+
+            # 4. Duplicate JSON key raises SynthesisParseError (exit 2)
+            pk4 = d / "dup-key"
+            shutil.copytree(self.ex_synth, pk4)
+            (pk4 / "SYNTHESIZER.md").write_text(
+                '# S\n\n```json-synthesizer\n{"verdict":"UPHOLD","verdict":"FAIL"}\n```\n',
+                encoding="utf-8", newline="\n",
+            )
+            with self.assertRaises(synthesis.SynthesisParseError):
+                synthesis.check_synthesis(pk4)
+
+            # 5. CR bytes raises SynthesisParseError (exit 2)
+            pk5 = d / "cr-bytes"
+            shutil.copytree(self.ex_synth, pk5)
+            (pk5 / "SYNTHESIZER.md").write_bytes((pk5 / "SYNTHESIZER.md").read_bytes().replace(b"\n", b"\r\n"))
+            with self.assertRaises(synthesis.SynthesisParseError):
+                synthesis.check_synthesis(pk5)
+
+            # 6. Path traversal / self-citation in probes evidence
+            pk6 = d / "trav"
+            shutil.copytree(self.ex_synth, pk6)
+            ptxt6 = (pk6 / "UNCERTAINTY_PROBES.md").read_text(encoding="utf-8")
+            ptxt6 = ptxt6.replace("evidence/a1-retest.log", "../escape.log").replace("evidence/a2-retest.log", "ATTACK.md")
+            (pk6 / "UNCERTAINTY_PROBES.md").write_text(ptxt6, encoding="utf-8", newline="\n")
+            rep6 = synthesis.check_synthesis(pk6)
+            self.assertFalse(rep6["ok"])
+            self.assertTrue(any("traversal" in p for p in rep6["problems"]))
+            self.assertTrue(any("self-citation" in p for p in rep6["problems"]))
+
+    def test_init_role_scaffolds(self):
+        with tempfile.TemporaryDirectory() as d:
+            pk = Path(d) / "role-pkt"
+            res = packet.init_packet(pk, job_id="R-1", role="reviewer")
+            self.assertEqual(res["role"], "reviewer")
+            self.assertIn("ROLE.md", res["created"])
+            role_txt = (pk / "ROLE.md").read_text(encoding="utf-8")
+            self.assertIn("# ROLE: reviewer (R-1)", role_txt)
+            self.assertIn("## May write", role_txt)
+            self.assertIn("## Must never touch", role_txt)
+            with self.assertRaises(ValueError):
+                packet.init_packet(Path(d) / "bad-role", job_id="R-2", role="invalid-role")
+
+    def test_lint_packet_findings_and_ignore(self):
+        from sealed_ops import ops_tools
+
+        with tempfile.TemporaryDirectory() as d:
+            pk = Path(d) / "lint-pkt"
+            packet.init_packet(pk, job_id="L-1")
+            clean = ops_tools.lint_packet(pk)
+            self.assertTrue(clean["ok"], clean["findings"])
+
+            # Add findings: private IP, home path, token prefix, lint-ignore line, oversized file, CR bytes
+            (pk / "notes.txt").write_text(
+                "host=10.20.30.40\n"
+                "path=/home/operator/work\n"
+                "tok=ghp_1234567890abcdefghij1234567890\n"
+                "ignored=10.0.0.1 # sealed-ops: lint-ignore\n",
+                encoding="utf-8", newline="\n",
+            )
+            (pk / "big.bin").write_bytes(b"\x00" * 2048)
+            (pk / "crlf.txt").write_bytes(b"hello\r\nworld\r\n")
+
+            rep = ops_tools.lint_packet(pk, max_bytes=1024)
+            self.assertFalse(rep["ok"])
+            rules = {f["rule"] for f in rep["findings"]}
+            self.assertIn("private-ip", rules)
+            self.assertIn("home-path", rules)
+            self.assertIn("secret", rules)
+            self.assertIn("max-bytes", rules)
+            self.assertIn("cr-bytes", rules)
+            # Ignored line (line 4) must not produce a finding
+            self.assertFalse(any(f["file"] == "notes.txt" and f["line"] == 4 for f in rep["findings"]))
+
+    def test_next_status_and_report(self):
+        from sealed_ops import ops_tools
+
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            pk = d / "packets" / "JOB-9"
+            packet.init_packet(pk, job_id="JOB-9", writer="worker-agent", reviewer="reviewer-agent")
+
+            n1 = ops_tools.next_step(pk)
+            self.assertEqual(n1["stage"], "preregistered")
+            self.assertIn("review-gate", n1["command"])
+
+            review_gate.run_review_gate(
+                pk / "METRICS.json", pk / "PREREG.md",
+                writer="worker-agent", reviewer="reviewer-agent", out=pk / "REVIEW.md",
+            )
+            n2 = ops_tools.next_step(pk)
+            self.assertEqual(n2["stage"], "reviewed")
+            self.assertIn("seal", n2["command"])
+
+            packet.seal_packet(pk)
+            n3 = ops_tools.next_step(pk)
+            self.assertEqual(n3["stage"], "verified")
+            self.assertIn("ledger-append", n3["command"])
+
+            lp = d / "LANE-LEDGER.md"
+            ledger.prereg_commit(pk / "PREREG.md", lp, job_id="JOB-9-PREREG", owner="worker-agent", timestamp="2026-12-27T10:00:00Z")
+            ledger.append_row(lp, job_id="JOB-9-REVIEW", owner="reviewer-agent", status="FAIL", notes="fix metric", timestamp="2026-12-27T10:15:00Z")
+            ledger.append_row(lp, job_id="JOB-9-CLOSE", owner="human-approver", status="PASS", notes="verified", timestamp="2026-12-27T10:45:00Z")
+
+            st = ops_tools.fleet_status(d / "packets", ledger_path=lp)
+            self.assertTrue(st["ok"], st)
+            self.assertEqual(st["summary"]["total"], 1)
+            self.assertEqual(st["packets"][0]["stage"], "verified")
+            self.assertTrue(st["ledger"]["ok"])
+            self.assertIn("JOB-9", ops_tools.format_status_md(st))
+
+            rep = ops_tools.ledger_report(lp, packets_root=d / "packets")
+            self.assertEqual(rep["rows_total"], 3)
+            self.assertEqual(rep["first_pass_gate_rate"], 0.0)
+            self.assertEqual(rep["review_rejection_rate"], 0.5)
+            self.assertEqual(rep["median_prereg_to_close_seconds"], 2700)
+            self.assertEqual(rep["reopen_count"], 1)
+            self.assertIsNone(rep["reviewer_catch_rate"])
+            self.assertIn("effectiveness report", ops_tools.format_report_md(rep))
+
+            # --since filtering
+            rep_since = ops_tools.ledger_report(lp, since="2026-12-27T10:20:00Z")
+            self.assertEqual(rep_since["rows_total"], 1)
+            self.assertIsNone(rep_since["median_prereg_to_close_seconds"])
+
+
 if __name__ == "__main__":
     unittest.main()

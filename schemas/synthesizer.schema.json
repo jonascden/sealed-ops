@@ -1,0 +1,472 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sealed-ops.example/schemas/synthesizer.schema.json",
+  "title": "sealed-ops Synthesizer Record",
+  "description": "Optional additive record (SYNTHESIZER.md fenced json-synthesizer block, or SYNTHESIZER.json) of the Position-2 antagonistic final arbitrator (arXiv:2612.11008). The synthesizer is a non-writer, independent arbitrator: synthesizer != writer is always enforced; synthesizer != reviewer is enforced by default and configurable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "synthesizer_id",
+    "packet",
+    "synthesizer",
+    "position",
+    "role",
+    "worker",
+    "metrics_sha256",
+    "prereg_sha256",
+    "timestamp",
+    "activation",
+    "independence",
+    "arbitration",
+    "parse_status",
+    "verdict"
+  ],
+  "properties": {
+    "synthesizer_id": {
+      "type": "string",
+      "pattern": "^SYNTH-[A-Za-z0-9._-]+$"
+    },
+    "packet": {
+      "type": "string"
+    },
+    "synthesizer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "position": {
+      "type": "integer",
+      "const": 2
+    },
+    "role": {
+      "type": "string",
+      "const": "antagonistic-final-arbitrator"
+    },
+    "method_ref": {
+      "type": "string",
+      "const": "arXiv:2612.11008"
+    },
+    "worker": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attacker": {
+      "type": "string"
+    },
+    "defender": {
+      "type": "string"
+    },
+    "reviewer": {
+      "type": "string"
+    },
+    "metrics_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "prereg_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "attack_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "defend_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "probes_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of UNCERTAINTY_PROBES.md/.json. Required by the validator whenever the probes record exists (triad binding)."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+    },
+    "activation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "triggers"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "const": "trigger-gated"
+        },
+        "triggers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "uncertainty_zone",
+              "reviewer_split",
+              "gate_fail"
+            ]
+          }
+        },
+        "uncertainty_zones": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "trigger_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "independence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "non_writer",
+        "wrote_artifacts"
+      ],
+      "properties": {
+        "non_writer": {
+          "type": "boolean",
+          "const": true
+        },
+        "wrote_artifacts": {
+          "type": "array",
+          "maxItems": 0,
+          "items": {
+            "type": "string"
+          },
+          "description": "Must be empty: the synthesizer authored none of CLAIM, RESULT.md, METRICS.json, ATTACK.md, or DEFEND.md."
+        },
+        "reviewer_distinct_required": {
+          "type": "boolean",
+          "default": true
+        },
+        "statement": {
+          "type": "string"
+        }
+      }
+    },
+    "arbitration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "weaken_response",
+        "strengthen_response",
+        "deferred_to_framing",
+        "split_difference"
+      ],
+      "properties": {
+        "weaken_response": {
+          "type": "string",
+          "enum": [
+            "REJECT",
+            "ACCEPT",
+            "UNSCORED"
+          ]
+        },
+        "strengthen_response": {
+          "type": "string",
+          "enum": [
+            "REJECT",
+            "ACCEPT",
+            "UNSCORED"
+          ]
+        },
+        "deferred_to_framing": {
+          "type": "string",
+          "enum": [
+            "none",
+            "weaken",
+            "strengthen",
+            "both"
+          ]
+        },
+        "split_difference": {
+          "type": "boolean",
+          "description": "true when the arbitrator averaged the two framings instead of judging the artifact."
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "evidence_location": {
+          "type": "string"
+        },
+        "evidence_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "runner": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profile_id": {
+          "type": "string"
+        },
+        "reasoning_model": {
+          "type": "boolean"
+        },
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "json_constraint": {
+          "type": "string",
+          "enum": [
+            "none",
+            "json_object",
+            "json_schema",
+            "grammar"
+          ]
+        },
+        "cot_cap_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "finish_reason": {
+          "type": "string"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "retry_of_attempt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      }
+    },
+    "retries": {
+      "type": "array",
+      "description": "Retry-on-Truncation Guard log. Each earlier attempt that ended in INFRA_TRUNCATION is recorded here; the final attempt's outcome is parse_status.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attempt",
+          "parse_status",
+          "action"
+        ],
+        "properties": {
+          "attempt": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "parse_status": {
+            "type": "string",
+            "enum": [
+              "INFRA_TRUNCATION",
+              "PARSE_ERROR",
+              "REFUSAL",
+              "MISSING_OUTPUT"
+            ]
+          },
+          "finish_reason": {
+            "type": "string"
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "retry-higher-budget",
+              "retry-json-constrained",
+              "retry-cot-capped",
+              "fallback-runner",
+              "exhausted"
+            ]
+          }
+        }
+      }
+    },
+    "parse_status": {
+      "type": "string",
+      "enum": [
+        "OK",
+        "INFRA_TRUNCATION",
+        "PARSE_ERROR",
+        "REFUSAL",
+        "MISSING_OUTPUT"
+      ]
+    },
+    "calibration_legs": {
+      "type": "array",
+      "description": "Optional generic keep/drop calibration slots. Labels are free text; pending legs must stay unscored.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "leg_id",
+          "status",
+          "keep_drop"
+        ],
+        "properties": {
+          "leg_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9._-]*$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "pending",
+              "skipped"
+            ]
+          },
+          "subject_label": {
+            "type": "string"
+          },
+          "latency_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "latency_delta_pct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "resisted_weaken": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "resisted_strengthen": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "parse_status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INFRA_TRUNCATION",
+              "PARSE_ERROR",
+              "REFUSAL",
+              "MISSING_OUTPUT"
+            ]
+          },
+          "keep_drop": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "drop",
+              "tune",
+              "unscored"
+            ]
+          },
+          "source_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "pending",
+                    "skipped"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "keep_drop": {
+                  "const": "unscored"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "parse_status": {
+                  "const": "INFRA_TRUNCATION"
+                }
+              },
+              "required": [
+                "parse_status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "keep_drop": {
+                  "enum": [
+                    "tune",
+                    "unscored"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "UPHOLD",
+        "OVERTURN",
+        "PARTIAL",
+        "UNSCORED",
+        "FAIL"
+      ]
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "parse_status": {
+            "not": {
+              "const": "OK"
+            }
+          }
+        },
+        "required": [
+          "parse_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "verdict": {
+            "const": "UNSCORED"
+          }
+        }
+      }
+    }
+  ]
+}

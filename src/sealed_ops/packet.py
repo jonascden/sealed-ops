@@ -224,6 +224,7 @@ def init_packet(
     writer: str = "worker-role",
     reviewer: str = "independent-auditor",
     force: bool = False,
+    role: str | None = None,
 ) -> dict:
     """Scaffold CLAIM, PREREG.md, METRICS.json, and RESULT.md in a packet directory."""
     packet = Path(packet)
@@ -266,6 +267,10 @@ def init_packet(
             "Candidate output only. Release requires independent review and human approval.\n"
         ),
     }
+    if role is not None:
+        from sealed_ops.ops_tools import render_role_md
+
+        templates["ROLE.md"] = render_role_md(role, jid)
     if not force:
         existing = [name for name in templates if (packet / name).exists()]
         if existing:
@@ -277,7 +282,10 @@ def init_packet(
     for name, content in templates.items():
         (packet / name).write_text(content, encoding="utf-8", newline="\n")
         created.append(name)
-    return {"packet": str(packet), "job_id": jid, "created": created}
+    res: dict = {"packet": str(packet), "job_id": jid, "created": created}
+    if role is not None:
+        res["role"] = role.strip().lower()
+    return res
 
 
 def seal_packet(
@@ -431,6 +439,7 @@ def verify_packet(
     allowed_signers: Path | None = None,
     attestation: Path | None = None,
     require_defend: bool = False,
+    require_synthesis: bool = False,
 ) -> dict:
     """Verify a sealed packet. Strictly read-only and streaming."""
     packet = Path(packet)
@@ -561,6 +570,35 @@ def verify_packet(
         if not defend_rep["ok"]:
             for prob in defend_rep["problems"]:
                 problems.append(f"defend-check: {prob}")
+
+    if require_synthesis:
+        from sealed_ops.synthesis import SynthesisParseError, check_synthesis
+
+        try:
+            synth_rep = check_synthesis(packet)
+        except (SynthesisParseError, OSError, ValueError) as exc:
+            synth_rep = {
+                "hashes_checked": {},
+                "identities": {
+                    "attacker": "",
+                    "defender": "",
+                    "distinct": False,
+                    "reviewer": "",
+                    "synthesizer": "",
+                    "worker": "",
+                },
+                "ok": False,
+                "parse_status": "",
+                "probes_verdict": "",
+                "problems": [str(exc)],
+                "retries_count": 0,
+                "triggers": [],
+                "verdict": "",
+            }
+        report["synthesis_binding"] = synth_rep
+        if not synth_rep["ok"]:
+            for prob in synth_rep["problems"]:
+                problems.append(f"synthesis-check: {prob}")
 
     if pinned_inputs:
         try:

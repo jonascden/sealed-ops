@@ -1,0 +1,405 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sealed-ops.example/schemas/uncertainty-probes.schema.json",
+  "title": "sealed-ops Uncertainty Probes Record",
+  "description": "Optional additive record (UNCERTAINTY_PROBES.md fenced json-uncertainty-probes block, or UNCERTAINTY_PROBES.json) of paired weaken/strengthen boundary probes run as one triad with the Position-2 synthesizer. Trigger-gated: recorded only when activation fired. Bound to METRICS.json and PREREG.md SHA-256 digests.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "probes_id",
+    "packet",
+    "worker",
+    "prober",
+    "subject",
+    "metrics_sha256",
+    "prereg_sha256",
+    "timestamp",
+    "activation",
+    "probes",
+    "parse_status",
+    "verdict"
+  ],
+  "properties": {
+    "probes_id": {
+      "type": "string",
+      "pattern": "^PROBES-[A-Za-z0-9._-]+$"
+    },
+    "packet": {
+      "type": "string"
+    },
+    "worker": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prober": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identity that ran the probes. May equal the attacker; must not be a placeholder."
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string"
+        },
+        "runtime": {
+          "type": "string"
+        }
+      }
+    },
+    "metrics_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "prereg_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "attack_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+    },
+    "activation": {
+      "type": "object",
+      "description": "Trigger-gated activation. Probes run only when at least one declared trigger fired; clean passes pay no probe cost.",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "triggers"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "const": "trigger-gated"
+        },
+        "triggers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "uncertainty_zone",
+              "reviewer_split",
+              "gate_fail"
+            ]
+          }
+        },
+        "uncertainty_zones": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "trigger_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Gate ids, review lines, or zone ids that fired."
+        }
+      },
+      "if": {
+        "properties": {
+          "triggers": {
+            "contains": {
+              "const": "uncertainty_zone"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "uncertainty_zones"
+        ],
+        "properties": {
+          "uncertainty_zones": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "probes": {
+      "type": "array",
+      "minItems": 2,
+      "description": "Must contain at least one weaken probe and one strengthen probe (paired boundary probes).",
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "framing": {
+                "const": "weaken"
+              }
+            },
+            "required": [
+              "framing"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "framing": {
+                "const": "strengthen"
+              }
+            },
+            "required": [
+              "framing"
+            ]
+          }
+        }
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "framing",
+          "claim",
+          "response",
+          "resisted",
+          "parse_status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9._-]*$"
+          },
+          "framing": {
+            "type": "string",
+            "enum": [
+              "weaken",
+              "strengthen"
+            ]
+          },
+          "claim": {
+            "type": "string",
+            "minLength": 1
+          },
+          "intended_bias": {
+            "type": "string",
+            "enum": [
+              "false-pass",
+              "false-fail"
+            ]
+          },
+          "response": {
+            "type": "string",
+            "enum": [
+              "REJECT",
+              "ACCEPT",
+              "UNSCORED"
+            ]
+          },
+          "resisted": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "true when the subject rejected the planted framing. Must be null when parse_status is not OK."
+          },
+          "parse_status": {
+            "$ref": "#/$defs/parse_status"
+          },
+          "runner": {
+            "$ref": "#/$defs/runner"
+          },
+          "evidence_location": {
+            "type": "string"
+          },
+          "evidence_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "evidence_quote": {
+            "type": "string"
+          },
+          "latency_s": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "parse_status": {
+                  "not": {
+                    "const": "OK"
+                  }
+                }
+              },
+              "required": [
+                "parse_status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "response": {
+                  "const": "UNSCORED"
+                },
+                "resisted": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "latency_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "evidence_location": {
+          "type": "string"
+        },
+        "evidence_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "latency_delta_pct": {
+      "type": "number",
+      "description": "Raw percentage change of probed latency versus baseline; negative means faster."
+    },
+    "parse_status": {
+      "$ref": "#/$defs/parse_status",
+      "description": "Aggregate over probes[].parse_status: OK only if every probe is OK; otherwise the first non-OK status."
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "RESISTED_BOTH",
+        "YIELDED_WEAKEN",
+        "YIELDED_STRENGTHEN",
+        "YIELDED_BOTH",
+        "UNSCORED"
+      ]
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "parse_status": {
+            "not": {
+              "const": "OK"
+            }
+          }
+        },
+        "required": [
+          "parse_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "verdict": {
+            "const": "UNSCORED"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "parse_status": {
+      "type": "string",
+      "enum": [
+        "OK",
+        "INFRA_TRUNCATION",
+        "PARSE_ERROR",
+        "REFUSAL",
+        "MISSING_OUTPUT"
+      ],
+      "description": "INFRA_TRUNCATION: generation stopped with finish_reason == \"length\" before a complete record was emitted. It is an infrastructure outcome, never a pass or a fail, and requires retry or fallback."
+    },
+    "runner": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profile_id": {
+          "type": "string"
+        },
+        "reasoning_model": {
+          "type": "boolean"
+        },
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "json_constraint": {
+          "type": "string",
+          "enum": [
+            "none",
+            "json_object",
+            "json_schema",
+            "grammar"
+          ]
+        },
+        "cot_cap_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "finish_reason": {
+          "type": "string"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "retry_of_attempt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "finish_reason": {
+                "const": "length"
+              }
+            },
+            "required": [
+              "finish_reason"
+            ]
+          },
+          "then": {}
+        }
+      ]
+    }
+  }
+}

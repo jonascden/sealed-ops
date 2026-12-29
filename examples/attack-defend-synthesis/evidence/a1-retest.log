@@ -1,0 +1,4 @@
+retest=A1-boundary-null-check
+status=PASS
+rows_checked=10000
+unexpected_nulls=0

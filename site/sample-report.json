@@ -1,0 +1,34 @@
+{
+  "attack_findings_by_severity": {
+    "critical": 0,
+    "high": 2,
+    "low": 0,
+    "medium": 2
+  },
+  "first_pass_gate_rate": 0.5,
+  "ledger": "LANE-LEDGER.md",
+  "median_prereg_to_close_seconds": 3150,
+  "metric_definitions": {
+    "attack_findings_by_severity": "Count of ATTACK findings by severity across packets under --packets (null if --packets not provided).",
+    "first_pass_gate_rate": "Fraction of base job IDs with at least 1 PASS/FAIL outcome row whose first chronological outcome is PASS (null if 0 jobs).",
+    "median_prereg_to_close_seconds": "Median elapsed seconds between a base job ID's first PREREG row (-PREREG suffix or status PREREG) and its closing row (-CLOSE suffix or terminal PASS/CLOSED/PROMOTED after PREREG) (null if 0 paired jobs).",
+    "reopen_count": "Number of base job IDs that had a FAIL/HOLD/REOPEN row followed chronologically by another row for the same base job ID.",
+    "review_rejection_rate": "Fraction of all PASS/FAIL rows whose status is FAIL (null if 0 PASS/FAIL rows).",
+    "reviewer_catch_rate": "Among packets under --packets where writer claimed PASS (REVIEW.md WRITER_VERDICT: PASS), fraction where REVIEW.md VERDICT is FAIL (null if --packets not provided or 0 derivable packets)."
+  },
+  "reopen_count": 1,
+  "review_rejection_rate": 0.3333,
+  "reviewer_catch_rate": null,
+  "rows_by_owner": {
+    "human-approver": 2,
+    "reviewer-agent": 1,
+    "worker-agent": 2
+  },
+  "rows_by_status": {
+    "FAIL": 1,
+    "PASS": 2,
+    "PREREG": 2
+  },
+  "rows_total": 5,
+  "since": null
+}

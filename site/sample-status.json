@@ -1,0 +1,51 @@
+{
+  "ledger": {
+    "head_sha256": "e25a96b2c1a3cc4d1253512a234321eb66ec3640c3d5e06d24afb08702d263d7",
+    "ok": true,
+    "path": "LANE-LEDGER.md",
+    "problems": [],
+    "rows": 5
+  },
+  "ok": true,
+  "packets": [
+    {
+      "age_seconds": 170925,
+      "job_id": "EVAL-42",
+      "next_step": "sealed-ops ledger-append LANE-LEDGER.md --job-id EVAL-42-CLOSE --owner human-approver --status PASS --notes \"verified examples/attack-defend\"",
+      "path": "attack-defend",
+      "problems": [],
+      "roles": {
+        "attacker": "attacker-agent",
+        "defender": "defender-agent",
+        "reviewer": "reviewer-agent",
+        "writer": "worker-agent"
+      },
+      "stage": "verified",
+      "verdict": "PASS"
+    },
+    {
+      "age_seconds": 98,
+      "job_id": "EVAL-42",
+      "next_step": "sealed-ops ledger-append LANE-LEDGER.md --job-id EVAL-42-CLOSE --owner human-approver --status PASS --notes \"verified examples/attack-defend-synthesis\"",
+      "path": "attack-defend-synthesis",
+      "problems": [],
+      "roles": {
+        "attacker": "attacker-agent",
+        "defender": "defender-agent",
+        "reviewer": "reviewer-agent",
+        "synthesizer": "synthesizer-agent",
+        "writer": "worker-agent"
+      },
+      "stage": "verified",
+      "verdict": "PASS"
+    }
+  ],
+  "root": "examples",
+  "summary": {
+    "by_stage": {
+      "verified": 2
+    },
+    "total": 2,
+    "with_problems": 0
+  }
+}

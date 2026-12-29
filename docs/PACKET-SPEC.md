@@ -85,3 +85,17 @@ Verification rules enforced by `sealed-ops defend-check <packet>` and `sealed-op
 - `worker`, `attacker`, and `defender` must be non-empty, non-placeholder, and pairwise distinct (case-insensitive, trimmed).
 - `DEFEND.timestamp >= ATTACK.timestamp` (UTC RFC3339 ending in `Z`).
 - Local `evidence_location` and `evidence_bindings` paths must resolve strictly inside the packet root (no absolute paths, no `..`, no symlinks) and match their declared SHA-256 digests. Self-citation pointing to `ATTACK.*` or `DEFEND.*` is rejected.
+
+## Optional Sidecars: `UNCERTAINTY_PROBES` & `SYNTHESIZER` (v0.5.0)
+
+- `UNCERTAINTY_PROBES.md` (fenced `json-uncertainty-probes`, schema `schemas/uncertainty-probes.schema.json`) and `SYNTHESIZER.md` (fenced `json-synthesizer`, schema `schemas/synthesizer.schema.json`) are strictly optional additive sidecars.
+- When present, both MUST be regular LF-only non-symlink files sealed in `SHA256SUMS`.
+- Activation is `trigger-gated` (`uncertainty_zone`, `reviewer_split`, or `gate_fail`). Clean passes omit both files and pay zero overhead.
+- `SYNTHESIZER` is fixed at `position: 2`, `role: "antagonistic-final-arbitrator"`, requires `independence.non_writer: true` and `wrote_artifacts: []`, and must have an identity distinct from `worker`, packet `Writer:`, `attacker`, `defender`, and (by default) `reviewer`.
+- Truncated model output (`finish_reason: "length"`) MUST be recorded as `parse_status: "INFRA_TRUNCATION"` and `verdict: "UNSCORED"` — never a silent pass or fail.
+- Verified via `sealed-ops synthesis-check <packet>` and opt-in `sealed-ops verify <packet> --require-synthesis`.
+
+## Role-Scoped Scaffolds & Pre-Seal Security Lint (v0.5.0)
+
+- `sealed-ops init <packet> --role worker|reviewer|attacker|defender|synthesizer` adds `ROLE.md` defining allowed write paths and forbidden artifacts.
+- `sealed-ops lint <packet>` checks for secrets/tokens/PEM headers, private IPv4 addresses, absolute home paths, oversized binaries (`--max-bytes`, default 5 MiB), and CR bytes prior to `seal`. Lines containing `sealed-ops: lint-ignore` are skipped.

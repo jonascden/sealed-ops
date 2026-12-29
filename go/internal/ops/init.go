@@ -8,19 +8,25 @@ import (
 )
 
 const (
-	Version          = "0.4.0"
+	Version          = "0.5.0"
 	ReviewOnlyHeader = "REVIEW_ONLY / DERIVED_NOT_ACCEPTED"
 )
 
 // InitResult is returned by InitPacket.
 type InitResult struct {
-	Packet  string   `json:"packet"`
-	JobID   string   `json:"job_id"`
 	Created []string `json:"created"`
+	JobID   string   `json:"job_id"`
+	Packet  string   `json:"packet"`
+	Role    string   `json:"role,omitempty"`
 }
 
 // InitPacket scaffolds CLAIM, PREREG.md, METRICS.json, and RESULT.md.
 func InitPacket(packetDir, jobID, writer, reviewer string, force bool) (*InitResult, error) {
+	return InitPacketWithRole(packetDir, jobID, writer, reviewer, "", force)
+}
+
+// InitPacketWithRole scaffolds a packet and optionally adds ROLE.md for a role.
+func InitPacketWithRole(packetDir, jobID, writer, reviewer, role string, force bool) (*InitResult, error) {
 	if writer == "" {
 		writer = "worker-role"
 	}
@@ -45,6 +51,16 @@ func InitPacket(packetDir, jobID, writer, reviewer string, force bool) (*InitRes
 			ReviewOnlyHeader, jobID),
 	}
 
+	roleNorm := strings.ToLower(strings.TrimSpace(role))
+	if roleNorm != "" {
+		rmd, err := RenderRoleMD(roleNorm, jobID)
+		if err != nil {
+			return nil, err
+		}
+		order = append(order, "ROLE.md")
+		templates["ROLE.md"] = rmd
+	}
+
 	if !force {
 		var existing []string
 		for _, name := range order {
@@ -64,5 +80,5 @@ func InitPacket(packetDir, jobID, writer, reviewer string, force bool) (*InitRes
 			return nil, err
 		}
 	}
-	return &InitResult{Packet: packetDir, JobID: jobID, Created: order}, nil
+	return &InitResult{Created: order, JobID: jobID, Packet: packetDir, Role: roleNorm}, nil
 }

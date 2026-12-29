@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from sealed_ops import __version__
-from sealed_ops import attest, cli_lock, defend, ledger, packet, review_gate
+from sealed_ops import attest, cli_lock, defend, ledger, ops_tools, packet, review_gate, synthesis
 
 
 def _print_verify(report: dict) -> None:
@@ -30,11 +30,28 @@ def _print_verify(report: dict) -> None:
     if report.get("defend_binding"):
         db = report["defend_binding"]
         print(f"defend verdict: {db.get('verdict')} (ok: {db.get('ok')})")
+    if report.get("synthesis_binding"):
+        sb = report["synthesis_binding"]
+        print(f"synthesis verdict: {sb.get('verdict')} (ok: {sb.get('ok')})")
     for p in report["pinned_inputs"]:
         print(f"pinned input {p['status']}: {p['path']}")
     for prob in report["problems"]:
         print(f"PROBLEM: {prob}")
     print("VERIFY: " + ("PASS" if report["ok"] else "FAIL"))
+
+
+def _print_synthesis(report: dict) -> None:
+    ids = report["identities"]
+    print(f"verdict: {report['verdict']} (parse_status: {report['parse_status']})")
+    if report.get("probes_verdict"):
+        print(f"probes verdict: {report['probes_verdict']}")
+    print(
+        f"identities: worker={ids['worker']} synthesizer={ids['synthesizer']} "
+        f"(distinct: {ids['distinct']})"
+    )
+    for prob in report["problems"]:
+        print(f"PROBLEM: {prob}")
+    print("SYNTHESIS-CHECK: " + ("PASS" if report["ok"] else "FAIL"))
 
 
 def _print_defend(report: dict) -> None:
@@ -75,6 +92,7 @@ def build_parser() -> argparse.ArgumentParser:
     ini.add_argument("--job-id", help="job identifier (default: directory name)")
     ini.add_argument("--writer", default="worker-role")
     ini.add_argument("--reviewer", default="independent-auditor")
+    ini.add_argument("--role", choices=list(ops_tools.VALID_ROLES), help="add role-scoped ROLE.md contract")
     ini.add_argument("--force", action="store_true", help="overwrite existing template files")
     ini.add_argument("--json", action="store_true", help="print result as JSON")
 
@@ -107,6 +125,7 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--attestation", help="path to ATTESTATION.json (default: <packet>/ATTESTATION.json)")
     v.add_argument("--pinned-inputs", help="JSON string or path to pinned-input hashes")
     v.add_argument("--require-defend", action="store_true", help="require passing defend-check on packet")
+    v.add_argument("--require-synthesis", action="store_true", help="require passing synthesis-check on packet")
     v.add_argument("--max-ext", action="append", default=[], metavar=".EXT=N")
     v.add_argument("--json", action="store_true", help="print the full report as JSON")
 
@@ -122,6 +141,35 @@ def build_parser() -> argparse.ArgumentParser:
     dc.add_argument("--allow-critical-accepted-risk", action="store_true",
                     help="allow accepted-risk on critical findings when residual_risk and approval are present")
     dc.add_argument("--json", action="store_true", help="print the full report as JSON")
+
+    sc = sub.add_parser("synthesis-check", help="verify optional UNCERTAINTY_PROBES + SYNTHESIZER sidecars")
+    sc.add_argument("packet", help="packet directory")
+    sc.add_argument("--probes", help="override UNCERTAINTY_PROBES.md/.json path")
+    sc.add_argument("--synthesizer", help="override SYNTHESIZER.md/.json path")
+    sc.add_argument("--worker", help="override worker identity")
+    sc.add_argument("--json", action="store_true", help="print the full report as JSON")
+
+    lt = sub.add_parser("lint", help="security lint a packet before sealing")
+    lt.add_argument("packet", help="packet directory")
+    lt.add_argument("--max-bytes", type=int, default=ops_tools.DEFAULT_MAX_BYTES, help="max file size in bytes (default: 5242880)")
+    lt.add_argument("--json", action="store_true", help="print report as JSON")
+
+    nx = sub.add_parser("next", help="print the single next command a packet needs")
+    nx.add_argument("packet", help="packet directory")
+    nx.add_argument("--json", action="store_true", help="print result as JSON")
+
+    st = sub.add_parser("status", help="one-shot fleet view of packets under a root")
+    st.add_argument("root", help="root directory to scan for packets")
+    st.add_argument("--ledger", help="optional LANE-LEDGER.md path to include chain status")
+    st.add_argument("--md", action="store_true", help="print status as Markdown")
+    st.add_argument("--json", action="store_true", help="print status as JSON")
+
+    rp = sub.add_parser("report", help="compute effectiveness metrics from a ledger")
+    rp.add_argument("ledger", help="path to LANE-LEDGER.md")
+    rp.add_argument("--since", help="filter rows on or after UTC date (YYYY-MM-DD or ISO-8601Z)")
+    rp.add_argument("--packets", help="optional packets root for attack severity and reviewer-catch metrics")
+    rp.add_argument("--md", action="store_true", help="print report as Markdown")
+    rp.add_argument("--json", action="store_true", help="print report as JSON")
 
     at = sub.add_parser("attest", help="generate an in-toto Statement v1 attestation (optionally SSH-signed)")
     at.add_argument("packet")
@@ -207,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
                 writer=args.writer,
                 reviewer=args.reviewer,
                 force=args.force,
+                role=args.role,
             )
             if as_json:
                 print(json.dumps(res, indent=2, sort_keys=True))
@@ -256,6 +305,7 @@ def main(argv: list[str] | None = None) -> int:
                 allowed_signers=Path(args.allowed_signers) if args.allowed_signers else None,
                 attestation=Path(args.attestation) if args.attestation else None,
                 require_defend=args.require_defend,
+                require_synthesis=args.require_synthesis,
             )
             if as_json:
                 print(json.dumps(rep, indent=2, sort_keys=True))
@@ -277,6 +327,68 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 _print_defend(rep)
             return 0 if rep["ok"] else 1
+
+        if args.cmd == "synthesis-check":
+            rep = synthesis.check_synthesis(
+                Path(args.packet),
+                probes_path=Path(args.probes) if args.probes else None,
+                synthesizer_path=Path(args.synthesizer) if args.synthesizer else None,
+                worker_override=args.worker,
+            )
+            if as_json:
+                print(json.dumps(rep, indent=2, sort_keys=True))
+            else:
+                _print_synthesis(rep)
+            return 0 if rep["ok"] else 1
+        if args.cmd == "lint":
+            rep = ops_tools.lint_packet(Path(args.packet), max_bytes=args.max_bytes)
+            if as_json:
+                print(json.dumps(rep, indent=2, sort_keys=True))
+            else:
+                for f in rep["findings"]:
+                    loc = f"{f['file']}:{f['line']}" if f["line"] else f["file"]
+                    print(f"[{f['rule']}] {loc}: {f['message']}")
+                print(f"LINT: {'PASS' if rep['ok'] else 'FAIL'} ({rep['files_scanned']} files, {len(rep['findings'])} findings)")
+            return 0 if rep["ok"] else 1
+        if args.cmd == "next":
+            rep = ops_tools.next_step(Path(args.packet))
+            if as_json:
+                print(json.dumps(rep, indent=2, sort_keys=True))
+            else:
+                print(f"stage: {rep['stage']}")
+                print(f"reason: {rep['reason']}")
+                print(f"next: {rep['command']}")
+            return 0
+        if args.cmd == "status":
+            rep = ops_tools.fleet_status(
+                Path(args.root),
+                ledger_path=Path(args.ledger) if args.ledger else None,
+            )
+            if as_json:
+                print(json.dumps(rep, indent=2, sort_keys=True))
+            elif args.md:
+                sys.stdout.write(ops_tools.format_status_md(rep))
+            else:
+                if rep.get("ledger") is not None:
+                    lg = rep["ledger"]
+                    print(f"ledger: {lg['path']} rows={lg['rows']} ok={lg['ok']} head={lg['head_sha256'] or '-'}")
+                for p in rep["packets"]:
+                    print(f"{p['path']} | {p['job_id']} | stage={p['stage']} | verdict={p['verdict'] or '-'} | problems={len(p['problems'])} | next={p['next_step']}")
+                print(f"STATUS: {rep['summary']['total']} packet(s), {rep['summary']['with_problems']} with problems")
+            return 0
+        if args.cmd == "report":
+            rep = ops_tools.ledger_report(
+                Path(args.ledger),
+                since=args.since,
+                packets_root=Path(args.packets) if args.packets else None,
+            )
+            if as_json:
+                print(json.dumps(rep, indent=2, sort_keys=True))
+            elif args.md:
+                sys.stdout.write(ops_tools.format_report_md(rep))
+            else:
+                sys.stdout.write(ops_tools.format_report_md(rep))
+            return 0
 
         if args.cmd == "attest":
             res = attest.create_attestation(

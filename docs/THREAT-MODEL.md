@@ -38,3 +38,9 @@ Pair `sealed-ops` with three lightweight controls already built in:
    - Pin the latest `head_sha256` in a protected Git tag, CI artifact, or external log. Rewriting historical rows changes the head hash and fails `--expected-head`.
 3. **Git branch protection + GitHub Actions Environments:**
    - Require signed commits on `main` and human reviewers on the `production` Environment (see `examples/ci/verify-packet.yml`).
+
+## v0.5.0 Threats Addressed
+
+- **Secret, private-IP, and host-path leakage in packets:** Mitigated by `sealed-ops lint <packet>` before `seal`, catching PEM private keys, common token prefixes, high-entropy secret assignments, RFC 1918 IPv4 addresses, absolute home paths, oversized binaries, and CR bytes.
+- **Framing bias & silent truncation in automated arbitration:** Mitigated by `sealed-ops synthesis-check` and `verify --require-synthesis`, which enforce paired weaken/strengthen probes, non-writer Position-2 independence, and explicit `INFRA_TRUNCATION` / `UNSCORED` classification whenever `finish_reason == "length"` (preventing truncated outputs from being misread as pass or fail).
+- **Workflow drift between steps:** Mitigated by `sealed-ops next <packet>`, `init --role`, and fleet-wide `sealed-ops status <root>`.

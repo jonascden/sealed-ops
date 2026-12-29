@@ -1,0 +1,6 @@
+REVIEW_ONLY / DERIVED_NOT_ACCEPTED
+
+# CLAIM: EVAL-42
+
+- Writer: worker-agent
+- Claim: Quarterly ETL batch passes row conservation, rejected-row, and null-rate gates with adversarial findings mitigated.

@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>sealed-ops — Deterministic, Human-Gated Multi-Agent Operations</title>
+  <meta name="description" content="Agents produce evidence. Only a human promotes. Zero-dependency Go and Python governance toolkit for multi-agent work." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="sealed-ops home">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>sealed-ops</span>
+        <span class="brand-ver">v0.5.0</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#how-it-works">Loop</a>
+        <a href="#toolsets">Toolsets</a>
+        <a href="#dashboard">Ops Dashboard</a>
+        <a href="#early-findings">Findings</a>
+        <a href="#quick-start">Quick Start</a>
+      </nav>
+      <a class="btn btn-sm" href="https://github.com/jonascden/sealed-ops" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero: The Sealed Loop -->
+    <section class="hero" id="top" aria-labelledby="hero-heading">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span>Deterministic Agent Governance · Go + Python Parity</span>
+          </div>
+          <h1 id="hero-heading">Agents produce evidence.<br />Only a human promotes.</h1>
+          <p class="hero-sub">
+            Contain autonomous runs inside immutable SHA-256 packets, enforce independent review and Attack/Defend separation, and audit fleet effectiveness with zero external dependencies.
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="#quick-start">Get started</a>
+            <a class="btn" href="https://github.com/jonascden/sealed-ops" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+          </div>
+          <div class="hero-meta">
+            <span>Zero runtime deps</span>
+            <span>·</span>
+            <span>Fail-closed gates</span>
+            <span>·</span>
+            <span>MIT License</span>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="loop-stage">
+            <svg class="loop-svg" viewBox="0 0 440 440" role="img" aria-label="The sealed loop: six orbiting stages from Preregister through Agent runs, Review gate, Seal, Verify, to Human promotes, with Attack/Defend side branch">
+              <defs>
+                <radialGradient id="ringGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#818cf8" stop-opacity="0.16" />
+                  <stop offset="70%" stop-color="#22d3ee" stop-opacity="0.06" />
+                  <stop offset="100%" stop-color="#070b14" stop-opacity="0" />
+                </radialGradient>
+                <filter id="pulseGlow" x="-60%" y="-60%" width="220%" height="220%">
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <circle cx="220" cy="220" r="196" fill="url(#ringGlow)" />
+
+              <!-- Outer decorative orbit ring -->
+              <g class="loop-ring-orbit">
+                <circle cx="220" cy="220" r="158" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="1.5" stroke-dasharray="6 8" />
+                <circle cx="220" cy="220" r="118" fill="none" stroke="rgba(34,211,238,0.16)" stroke-width="1" />
+              </g>
+
+              <!-- Main loop track -->
+              <circle cx="220" cy="220" r="140" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="2" />
+
+              <!-- Fail-closed feedback arc (Review gate -> Agent runs) -->
+              <path id="failArc" d="M 338 286 Q 290 218 338 154" fill="none" stroke="rgba(251,113,133,0.45)" stroke-width="1.8" stroke-dasharray="4 4" />
+              <text x="318" y="224" fill="#fb7185" font-size="9" font-family="ui-monospace, monospace" text-anchor="middle">FAIL-CLOSED</text>
+
+              <!-- Attack / Defend side branch -->
+              <path d="M 220 360 Q 150 402 98 355" fill="none" stroke="rgba(129,140,248,0.4)" stroke-width="1.4" stroke-dasharray="3 3" />
+              <rect x="28" y="340" width="112" height="28" rx="10" fill="rgba(15,23,42,0.85)" stroke="rgba(129,140,248,0.45)" />
+              <text x="84" y="358" fill="#818cf8" font-size="10" font-family="ui-monospace, monospace" text-anchor="middle">Attack / Defend</text>
+
+              <!-- Center core -->
+              <circle cx="220" cy="220" r="46" fill="rgba(15,23,42,0.82)" stroke="rgba(52,211,153,0.35)" stroke-width="1.5" />
+              <text x="220" y="216" fill="#f8fafc" font-size="11" font-family="ui-monospace, monospace" font-weight="600" text-anchor="middle">SEALED</text>
+              <text x="220" y="232" fill="#34d399" font-size="10" font-family="ui-monospace, monospace" text-anchor="middle">SHA-256</text>
+
+              <!-- Travelling pulse dot (behind glass nodes so labels stay sharp) -->
+              <circle id="loopPulse" cx="220" cy="80" r="8" fill="#34d399" filter="url(#pulseGlow)" />
+
+              <!-- 6 Glass Nodes -->
+              <g id="node-0" data-stage="Preregister">
+                <rect x="166" y="60" width="108" height="36" rx="12" fill="rgba(15,23,42,0.88)" stroke="rgba(129,140,248,0.5)" stroke-width="1.5" />
+                <text x="220" y="82" fill="#f8fafc" font-size="11" font-family="ui-sans-serif, sans-serif" font-weight="600" text-anchor="middle">1. Preregister</text>
+              </g>
+              <g id="node-1" data-stage="Agent runs">
+                <rect x="292" y="132" width="106" height="36" rx="12" fill="rgba(15,23,42,0.88)" stroke="rgba(129,140,248,0.5)" stroke-width="1.5" />
+                <text x="345" y="154" fill="#f8fafc" font-size="11" font-family="ui-sans-serif, sans-serif" font-weight="600" text-anchor="middle">2. Agent runs</text>
+              </g>
+              <g id="node-2" data-stage="Review gate">
+                <rect x="292" y="272" width="108" height="36" rx="12" fill="rgba(15,23,42,0.88)" stroke="rgba(251,191,36,0.55)" stroke-width="1.5" />
+                <text x="346" y="294" fill="#f8fafc" font-size="11" font-family="ui-sans-serif, sans-serif" font-weight="600" text-anchor="middle">3. Review gate</text>
+              </g>
+              <g id="node-3" data-stage="Seal">
+                <rect x="174" y="344" width="92" height="36" rx="12" fill="rgba(15,23,42,0.88)" stroke="rgba(34,211,238,0.55)" stroke-width="1.5" />
+                <text x="220" y="366" fill="#f8fafc" font-size="11" font-family="ui-sans-serif, sans-serif" font-weight="600" text-anchor="middle">4. Seal</text>
+              </g>
+              <g id="node-4" data-stage="Verify">
+                <rect x="44" y="272" width="96" height="36" rx="12" fill="rgba(15,23,42,0.88)" stroke="rgba(52,211,153,0.55)" stroke-width="1.5" />
+                <text x="92" y="294" fill="#f8fafc" font-size="11" font-family="ui-sans-serif, sans-serif" font-weight="600" text-anchor="middle">5. Verify</text>
+              </g>
+              <g id="node-5" data-stage="Human promotes">
+                <rect x="24" y="132" width="128" height="36" rx="12" fill="rgba(15,23,42,0.88)" stroke="rgba(52,211,153,0.65)" stroke-width="1.5" />
+                <text x="88" y="154" fill="#34d399" font-size="11" font-family="ui-sans-serif, sans-serif" font-weight="600" text-anchor="middle">6. Human promotes</text>
+              </g>
+
+            </svg>
+          </div>
+          <div class="loop-hash" aria-label="Decorative example hash">
+            <span class="tag">decorative</span>
+            <span id="heroHash">sha256:9f2c…a41e</span>
+          </div>
+          <div id="loopStatus" class="loop-status-pill" aria-live="polite">CYCLE · SEALING EVIDENCE</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 Value Cards -->
+    <section aria-labelledby="value-heading">
+      <div class="container">
+        <h2 id="value-heading" class="section-kicker">What it does</h2>
+        <div class="cards-3">
+          <article class="glass-panel value-card">
+            <span class="icon-chip chip-indigo" aria-hidden="true">01</span>
+            <h3>Contain agents</h3>
+            <p>Lock acceptance gates before execution, scaffold role-scoped workspaces, and keep candidate outputs stamped <code>REVIEW_ONLY</code> until a human promotes.</p>
+          </article>
+          <article class="glass-panel value-card">
+            <span class="icon-chip chip-emerald" aria-hidden="true">02</span>
+            <h3>Audit effectiveness</h3>
+            <p>Run <code>status</code> and <code>report</code> to track first-pass gate rates, review rejections, reviewer-catch rates, reopen counts, and median prereg-to-close times.</p>
+          </article>
+          <article class="glass-panel value-card">
+            <span class="icon-chip chip-cyan" aria-hidden="true">03</span>
+            <h3>Prove security</h3>
+            <p>Lint for secrets, private IPs, and home paths before sealing LF-only SHA-256 manifests, hash-chained ledgers, and optional OpenSSH in-toto attestations.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section id="how-it-works" aria-labelledby="loop-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">How it works</p>
+            <h2 id="loop-heading" class="section-title">Six deterministic stages, zero silent promotion</h2>
+            <p class="section-desc">
+              Every packet follows one auditable path: <strong>Preregister</strong> gates on the ledger → <strong>Agent runs</strong> produce raw unrounded metrics → <strong>Review gate</strong> checks raw decimals with an independent role (plus optional Attack/Defend and trigger-gated Synthesizer) → <strong>Lint &amp; Seal</strong> into LF-only <code>SHA256SUMS</code> → read-only <strong>Verify</strong> → <strong>Human promotes</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ops Dashboard (Centerpiece) -->
+    <section id="dashboard" aria-labelledby="dash-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Interactive Ops Dashboard</p>
+            <h2 id="dash-heading" class="section-title">Fleet telemetry &amp; cryptographic audit view</h2>
+            <p class="section-desc">
+              Traditional operational charts in a 3D glass surface. Showing labeled example data by default — load JSON from <code>sealed-ops status --json</code> or <code>sealed-ops report --json</code> locally in your browser (never uploaded).
+            </p>
+          </div>
+        </div>
+
+        <div class="glass-panel data-bar" role="region" aria-label="Dashboard data controls">
+          <div class="data-bar-left">
+            <span id="globalSourceBadge" class="source-badge">Example data</span>
+            <span id="dataStatusText">Showing example fleet metrics. Load your local JSON anytime.</span>
+          </div>
+          <div class="data-bar-actions">
+            <label class="btn btn-sm btn-primary" for="jsonFileInput">Load your data (.json)</label>
+            <input id="jsonFileInput" class="file-input-hidden" type="file" accept=".json,application/json" multiple />
+            <button id="loadRepoSampleBtn" class="btn btn-sm" type="button">Load repo examples</button>
+            <button id="resetExampleBtn" class="btn btn-sm" type="button">Reset</button>
+          </div>
+        </div>
+
+        <div class="dashboard-grid" id="dashboardGrid">
+          <!-- (a) Packets sealed over time -->
+          <article class="glass-panel dash-panel span-8" data-tilt>
+            <div class="panel-header">
+              <h3 class="panel-title">Packets sealed over time (30d)</h3>
+              <span class="panel-badge" data-source-badge>Example data</span>
+            </div>
+            <div class="kpi-row">
+              <div class="kpi-value" id="kpiSealRate">91.4%</div>
+              <div class="kpi-sub" id="kpiSealSub">128 sealed / 140 runs · emerald seal vs indigo runs</div>
+            </div>
+            <div class="chart-wrap">
+              <svg id="chartSealedArea" class="chart-svg" viewBox="0 0 640 190" role="img" aria-label="30-day area chart of packets sealed versus total agent runs">
+                <defs>
+                  <linearGradient id="emeraldFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#34d399" stop-opacity="0.35" />
+                    <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+                  </linearGradient>
+                  <linearGradient id="indigoFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#818cf8" stop-opacity="0.22" />
+                    <stop offset="100%" stop-color="#818cf8" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <!-- Grid lines -->
+                <g stroke="rgba(148,163,184,0.12)" stroke-width="1">
+                  <line x1="36" y1="24" x2="624" y2="24" />
+                  <line x1="36" y1="70" x2="624" y2="70" />
+                  <line x1="36" y1="116" x2="624" y2="116" />
+                  <line x1="36" y1="162" x2="624" y2="162" />
+                </g>
+                <g fill="#64748b" font-size="10" font-family="ui-monospace, monospace">
+                  <text x="6" y="28">12</text>
+                  <text x="12" y="74">8</text>
+                  <text x="12" y="120">4</text>
+                  <text x="12" y="166">0</text>
+                </g>
+                <!-- Indigo runs area + line -->
+                <path id="runsAreaPath" d="M36,116 L85,96 L134,88 L183,102 L232,74 L281,64 L330,78 L379,56 L428,48 L477,60 L526,42 L575,38 L624,34 L624,162 L36,162 Z" fill="url(#indigoFill)" />
+                <path id="runsLinePath" d="M36,116 L85,96 L134,88 L183,102 L232,74 L281,64 L330,78 L379,56 L428,48 L477,60 L526,42 L575,38 L624,34" fill="none" stroke="#818cf8" stroke-width="1.6" stroke-opacity="0.7" />
+                <!-- Emerald sealed area + line -->
+                <path id="sealedAreaPath" d="M36,124 L85,104 L134,98 L183,110 L232,84 L281,76 L330,86 L379,66 L428,58 L477,68 L526,52 L575,46 L624,42 L624,162 L36,162 Z" fill="url(#emeraldFill)" />
+                <path id="sealedLinePath" d="M36,124 L85,104 L134,98 L183,110 L232,84 L281,76 L330,86 L379,66 L428,58 L477,68 L526,52 L575,46 L624,42" fill="none" stroke="#34d399" stroke-width="2.4" />
+              </svg>
+            </div>
+          </article>
+
+          <!-- (b) Review gate outcomes donut -->
+          <article class="glass-panel dash-panel span-4" data-tilt>
+            <div class="panel-header">
+              <h3 class="panel-title">Review gate outcomes</h3>
+              <span class="panel-badge" data-source-badge>Example data</span>
+            </div>
+            <div class="chart-wrap" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+              <svg id="chartDonut" class="chart-svg" style="max-width:210px;" viewBox="0 0 200 200" role="img" aria-label="Donut chart of review gate outcomes: passed, rejected, and pending">
+                <circle cx="100" cy="100" r="72" fill="none" stroke="rgba(148,163,184,0.12)" stroke-width="18" />
+                <!-- Emerald passed (76%) -->
+                <circle id="donutPass" cx="100" cy="100" r="72" fill="none" stroke="#34d399" stroke-width="18" stroke-linecap="round" stroke-dasharray="336 452" stroke-dashoffset="0" transform="rotate(-90 100 100)" />
+                <!-- Rose rejected (15%) -->
+                <circle id="donutFail" cx="100" cy="100" r="72" fill="none" stroke="#fb7185" stroke-width="18" stroke-linecap="round" stroke-dasharray="60 452" stroke-dashoffset="-346" transform="rotate(-90 100 100)" />
+                <!-- Amber pending (9%) -->
+                <circle id="donutPending" cx="100" cy="100" r="72" fill="none" stroke="#fbbf24" stroke-width="18" stroke-linecap="round" stroke-dasharray="36 452" stroke-dashoffset="-416" transform="rotate(-90 100 100)" />
+                <text id="donutCenterPct" x="100" y="98" fill="#f8fafc" font-size="28" font-family="ui-monospace, monospace" font-weight="600" text-anchor="middle">76%</text>
+                <text x="100" y="118" fill="#94a3b8" font-size="10" font-family="ui-monospace, monospace" text-anchor="middle">FIRST-PASS</text>
+              </svg>
+              <div class="kpi-sub" id="donutLegend" style="text-align:center;">
+                <span style="color:#34d399">● Passed 76%</span> ·
+                <span style="color:#fb7185">● Rejected 15%</span> ·
+                <span style="color:#fbbf24">● Pending 9%</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- (c) Hash-chained ledger strip -->
+          <article class="glass-panel dash-panel span-12" data-tilt>
+            <div class="panel-header">
+              <h3 class="panel-title">Hash-chained ledger (hover block to trace PREV_SHA256 link)</h3>
+              <span class="panel-badge" data-source-badge>Example data</span>
+            </div>
+            <div id="ledgerStrip" class="ledger-strip" role="list" aria-label="Hash-chained ledger blocks">
+              <div class="ledger-block" role="listitem" tabindex="0" data-idx="0">
+                <div class="blk-job">JOB-39-PREREG</div>
+                <div class="blk-hash">sha256:4a1f…8c02</div>
+                <div class="blk-ts">2026-12-26T14:02Z</div>
+              </div>
+              <div class="ledger-link" data-link="1" aria-hidden="true"></div>
+              <div class="ledger-block" role="listitem" tabindex="0" data-idx="1">
+                <div class="blk-job">JOB-39-CLOSE</div>
+                <div class="blk-hash">sha256:9b3e…17a4</div>
+                <div class="blk-ts">2026-12-26T14:38Z</div>
+              </div>
+              <div class="ledger-link" data-link="2" aria-hidden="true"></div>
+              <div class="ledger-block" role="listitem" tabindex="0" data-idx="2">
+                <div class="blk-job">JOB-40-PREREG</div>
+                <div class="blk-hash">sha256:1c7d…5f90</div>
+                <div class="blk-ts">2026-12-26T15:10Z</div>
+              </div>
+              <div class="ledger-link" data-link="3" aria-hidden="true"></div>
+              <div class="ledger-block" role="listitem" tabindex="0" data-idx="3">
+                <div class="blk-job">JOB-40-REVIEW</div>
+                <div class="blk-hash">sha256:7e0b…33d1</div>
+                <div class="blk-ts">2026-12-26T15:26Z</div>
+              </div>
+              <div class="ledger-link" data-link="4" aria-hidden="true"></div>
+              <div class="ledger-block is-new" role="listitem" tabindex="0" data-idx="4">
+                <div class="blk-job">JOB-40-CLOSE</div>
+                <div class="blk-hash">sha256:e25a…63d7</div>
+                <div class="blk-ts">2026-12-26T16:04Z</div>
+              </div>
+            </div>
+          </article>
+
+          <!-- (d) Time to promotion (Isometric 3D SVG bars) -->
+          <article class="glass-panel dash-panel span-6" data-tilt>
+            <div class="panel-header">
+              <h3 class="panel-title">Time to promotion (median min / stage)</h3>
+              <span class="panel-badge" data-source-badge>Example data</span>
+            </div>
+            <div class="kpi-row">
+              <div class="kpi-value" id="kpiPromoTime">52m</div>
+              <div class="kpi-sub" id="kpiPromoSub">Median prereg → human promotion</div>
+            </div>
+            <div class="chart-wrap">
+              <svg id="chartIsoBars" class="chart-svg" viewBox="0 0 460 185" role="img" aria-label="Isometric 3D bar chart of median minutes spent in Prereg, Seal, Review, and Promote stages">
+                <line x1="28" y1="152" x2="436" y2="152" stroke="rgba(148,163,184,0.2)" stroke-width="1" />
+                <!-- Bar 1: Prereg (6m) Indigo -->
+                <g>
+                  <polygon points="58,124 94,124 94,152 58,152" fill="#818cf8" />
+                  <polygon points="94,124 108,115 108,143 94,152" fill="#5b64c7" />
+                  <polygon points="58,124 72,115 108,115 94,124" fill="#a5b4fc" />
+                  <text x="80" y="109" fill="#f8fafc" font-size="11" font-family="ui-monospace, monospace" text-anchor="middle">6m</text>
+                  <text x="80" y="170" fill="#94a3b8" font-size="11" font-family="ui-monospace, monospace" text-anchor="middle">Prereg</text>
+                </g>
+                <!-- Bar 2: Seal (12m) Cyan -->
+                <g>
+                  <polygon points="158,98 194,98 194,152 158,152" fill="#22d3ee" />
+                  <polygon points="194,98 208,89 208,143 194,152" fill="#1496ab" />
+                  <polygon points="158,98 172,89 208,89 194,98" fill="#67e8f9" />
+                  <text x="180" y="83" fill="#f8fafc" font-size="11" font-family="ui-monospace, monospace" text-anchor="middle">12m</text>
+                  <text x="180" y="170" fill="#94a3b8" font-size="11" font-family="ui-monospace, monospace" text-anchor="middle">Seal</text>
+                </g>
+                <!-- Bar 3: Review (22m) Amber -->
+                <g>
+                  <polygon points="258,54 294,54 294,152 258,152" fill="#fbbf24" />
+                  <polygon points="294,54 308,45 308,143 294,152" fill="#b88816" />
+                  <polygon points="258,54 272,45 308,45 294,54" fill="#fde68a" />
+                  <text x="280" y="39" fill="#f8fafc" font-size="11" font-family="ui-monospace, monospace" text-anchor="middle">22m</text>
+                  <text x="280" y="170" fill="#94a3b8" font-size="11" font-family="ui-monospace, monospace" text-anchor="middle">Review</text>
+                </g>
+                <!-- Bar 4: Promote (12m) Emerald -->
+                <g>
+                  <polygon points="358,98 394,98 394,152 358,152" fill="#34d399" />
+                  <polygon points="394,98 408,89 408,143 394,152" fill="#21966b" />
+                  <polygon points="358,98 372,89 408,89 394,98" fill="#6ee7b7" />
+                  <text x="380" y="83" fill="#f8fafc" font-size="11" font-family="ui-monospace, monospace" text-anchor="middle">12m</text>
+                  <text x="380" y="170" fill="#94a3b8" font-size="11" font-family="ui-monospace, monospace" text-anchor="middle">Promote</text>
+                </g>
+              </svg>
+            </div>
+          </article>
+
+          <!-- (e) Trust boundary meter -->
+          <article class="glass-panel dash-panel span-6" data-tilt>
+            <div class="panel-header">
+              <h3 class="panel-title">Trust boundary meter</h3>
+              <span class="panel-badge" data-source-badge>Example data</span>
+            </div>
+            <div class="kpi-row">
+              <div class="kpi-value" id="kpiBoundaryTotal">140</div>
+              <div class="kpi-sub">Active &amp; completed packets by authority zone</div>
+            </div>
+            <div class="zone-stack" id="trustZones">
+              <div class="zone-row">
+                <div class="zone-meta"><span style="color:#818cf8">Autonomous (Agent runs)</span><span id="zoneAutoCount">140</span></div>
+                <div class="zone-bar-bg"><div id="zoneAutoBar" class="zone-bar-fill" style="width:100%;background:#818cf8;"></div></div>
+              </div>
+              <div class="zone-row">
+                <div class="zone-meta"><span style="color:#22d3ee">Verification (Gate + Seal + Verify)</span><span id="zoneVerCount">128</span></div>
+                <div class="zone-bar-bg"><div id="zoneVerBar" class="zone-bar-fill" style="width:91%;background:#22d3ee;"></div></div>
+              </div>
+              <div class="zone-row">
+                <div class="zone-meta"><span style="color:#34d399">Human (Promoted on ledger)</span><span id="zoneHumCount">106</span></div>
+                <div class="zone-bar-bg"><div id="zoneHumBar" class="zone-bar-fill" style="width:76%;background:#34d399;"></div></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- (f) Pipeline stage counts -->
+          <article class="glass-panel dash-panel span-6" data-tilt>
+            <div class="panel-header">
+              <h3 class="panel-title">Pipeline stage counts (pass / fail / skip)</h3>
+              <span class="panel-badge" data-source-badge>Example data</span>
+            </div>
+            <div class="pipe-rows" id="pipelineRows">
+              <div class="pipe-row">
+                <span>Prereg</span>
+                <div class="pipe-track"><div class="pipe-pass" style="width:96%"></div><div class="pipe-fail" style="width:4%"></div></div>
+                <span>134 / 6 / 0</span>
+              </div>
+              <div class="pipe-row">
+                <span>Review</span>
+                <div class="pipe-track"><div class="pipe-pass" style="width:78%"></div><div class="pipe-fail" style="width:16%"></div><div class="pipe-skip" style="width:6%"></div></div>
+                <span>109 / 22 / 9</span>
+              </div>
+              <div class="pipe-row">
+                <span>Defend</span>
+                <div class="pipe-track"><div class="pipe-pass" style="width:62%"></div><div class="pipe-fail" style="width:8%"></div><div class="pipe-skip" style="width:30%"></div></div>
+                <span>87 / 11 / 42</span>
+              </div>
+              <div class="pipe-row">
+                <span>Synthesis</span>
+                <div class="pipe-track"><div class="pipe-pass" style="width:18%"></div><div class="pipe-fail" style="width:4%"></div><div class="pipe-skip" style="width:78%"></div></div>
+                <span>25 / 6 / 109</span>
+              </div>
+              <div class="pipe-row">
+                <span>Verify</span>
+                <div class="pipe-track"><div class="pipe-pass" style="width:92%"></div><div class="pipe-fail" style="width:8%"></div></div>
+                <span>128 / 12 / 0</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- (g) Activity by hour sparkline -->
+          <article class="glass-panel dash-panel span-6" data-tilt>
+            <div class="panel-header">
+              <h3 class="panel-title">Activity by hour (24h UTC)</h3>
+              <span class="panel-badge" data-source-badge>Example data</span>
+            </div>
+            <div class="kpi-row">
+              <div class="kpi-value" id="kpiPeakHour">18:00Z</div>
+              <div class="kpi-sub">Peak packet &amp; review throughput</div>
+            </div>
+            <div class="chart-wrap">
+              <svg id="chartHourly" class="chart-svg" viewBox="0 0 480 120" role="img" aria-label="24-hour activity bar sparkline">
+                <g fill="#818cf8" fill-opacity="0.75">
+                  <rect x="8" y="88" width="12" height="22" rx="3" />
+                  <rect x="28" y="92" width="12" height="18" rx="3" />
+                  <rect x="48" y="96" width="12" height="14" rx="3" />
+                  <rect x="68" y="94" width="12" height="16" rx="3" />
+                  <rect x="88" y="84" width="12" height="26" rx="3" />
+                  <rect x="108" y="76" width="12" height="34" rx="3" />
+                  <rect x="128" y="64" width="12" height="46" rx="3" />
+                  <rect x="148" y="54" width="12" height="56" rx="3" />
+                  <rect x="168" y="48" width="12" height="62" rx="3" />
+                  <rect x="188" y="42" width="12" height="68" rx="3" />
+                  <rect x="208" y="50" width="12" height="60" rx="3" />
+                  <rect x="228" y="58" width="12" height="52" rx="3" />
+                  <rect x="248" y="44" width="12" height="66" rx="3" />
+                  <rect x="268" y="34" width="12" height="76" rx="3" />
+                  <rect x="288" y="26" width="12" height="84" rx="3" />
+                  <rect x="308" y="30" width="12" height="80" rx="3" />
+                  <rect x="328" y="22" width="12" height="88" rx="3" />
+                  <rect x="348" y="18" width="12" height="92" rx="3" fill="#22d3ee" />
+                  <rect x="368" y="14" width="12" height="96" rx="3" fill="#34d399" />
+                  <rect x="388" y="32" width="12" height="78" rx="3" />
+                  <rect x="408" y="48" width="12" height="62" rx="3" />
+                  <rect x="428" y="62" width="12" height="48" rx="3" />
+                  <rect x="448" y="74" width="12" height="36" rx="3" />
+                  <rect x="468" y="84" width="12" height="26" rx="3" />
+                </g>
+              </svg>
+            </div>
+          </article>
+
+          <!-- (h) Status label legend -->
+          <article class="glass-panel dash-panel span-12" data-tilt>
+            <div class="panel-header">
+              <h3 class="panel-title">Status label legend</h3>
+              <span class="panel-badge is-real">Contract vocabulary</span>
+            </div>
+            <div class="legend-grid">
+              <span class="status-pill st-emerald">PASS</span>
+              <span class="status-pill st-emerald">PASS_WITH_NOTES</span>
+              <span class="status-pill st-rose">FAIL</span>
+              <span class="status-pill st-amber">WARN</span>
+              <span class="status-pill st-rose">BLOCKED</span>
+              <span class="status-pill st-amber">HOLD</span>
+              <span class="status-pill st-indigo">REVIEW_ONLY</span>
+              <span class="status-pill st-cyan">SEALED</span>
+              <span class="status-pill st-muted">UNCLEAR</span>
+              <span class="status-pill st-rose">INVALID_CONTROL</span>
+              <span class="status-pill st-amber">INFRA_TRUNCATION</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Three Operator Toolsets -->
+    <section id="toolsets" aria-labelledby="toolsets-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Three Operator Toolsets</p>
+            <h2 id="toolsets-heading" class="section-title">Everything an operator needs, in one zero-dependency CLI</h2>
+          </div>
+        </div>
+        <div class="toolsets-grid">
+          <article class="glass-panel toolset-card">
+            <h3><span>Plan &amp; Run</span><span class="icon-chip chip-indigo" aria-hidden="true">4</span></h3>
+            <ul class="cmd-list">
+              <li><code>sealed-ops init [--role ...]</code>Scaffold clean packet templates plus role-scoped <code>ROLE.md</code> write boundaries.</li>
+              <li><code>sealed-ops prereg</code>Hash <code>PREREG.md</code> and gates onto the ledger before any model runs.</li>
+              <li><code>sealed-ops cli-lock</code>Single-host mutex with cooldown, load/usage guard, and API-key env stripping.</li>
+              <li><code>sealed-ops next</code>Print the exact next command a packet needs with flags pre-filled.</li>
+            </ul>
+          </article>
+          <article class="glass-panel toolset-card">
+            <h3><span>Review &amp; Defend</span><span class="icon-chip chip-emerald" aria-hidden="true">4</span></h3>
+            <ul class="cmd-list">
+              <li><code>sealed-ops review-gate</code>Evaluate raw unrounded metrics against gates; refuse self-review; bind SHA-256 digests.</li>
+              <li><code>sealed-ops defend-check</code>Enforce <code>worker != attacker != defender</code>, blocking finding coverage, and evidence hashes.</li>
+              <li><code>sealed-ops synthesis-check</code>Verify trigger-gated boundary probes, Position-2 arbitrator independence, and truncation guards.</li>
+              <li><code>sealed-ops attest</code>Emit in-toto Statement v1 attestations (optionally signed with OpenSSH keys).</li>
+            </ul>
+          </article>
+          <article class="glass-panel toolset-card">
+            <h3><span>Audit</span><span class="icon-chip chip-cyan" aria-hidden="true">8</span></h3>
+            <ul class="cmd-list">
+              <li><code>sealed-ops seal / verify</code>Write and strictly read-only verify LF-only <code>SHA256SUMS</code> manifests.</li>
+              <li><code>sealed-ops lint</code>Catch secrets, PEM keys, private IPs, home paths, oversized binaries, and CR bytes pre-seal.</li>
+              <li><code>sealed-ops status / report</code>One-shot fleet view and ledger effectiveness metrics (also feeds this dashboard).</li>
+              <li><code>sealed-ops ledger-append / ledger-verify / rulings-index</code>Hash-chained append-only ledger and active human rulings audit.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Early Findings -->
+    <section id="early-findings" aria-labelledby="findings-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Early Findings (Small Sample: 3 Targets / Arm)</p>
+            <h2 id="findings-heading" class="section-title">Why trigger-gated review &amp; truncation guards matter</h2>
+            <p class="section-desc">
+              Illustrative early observations from a small 3-target-per-arm evaluation — not a general benchmark. The Retry-on-Truncation Guard is derived from an observed failure and not yet re-tested.
+            </p>
+          </div>
+        </div>
+        <div class="findings-grid">
+          <article class="glass-panel finding-card">
+            <div class="f-stat" style="color:var(--emerald)">0 s</div>
+            <h3>Zero overhead on clean passes</h3>
+            <p>Trigger-gated antagonistic review fires only on declared uncertainty zones, reviewer splits, or gate failures.</p>
+          </article>
+          <article class="glass-panel finding-card">
+            <div class="f-stat" style="color:var(--cyan)">3 / 3</div>
+            <h3>Defects caught, 0 false alarms</h3>
+            <p>An independent Position-2 synthesizer caught 3 of 3 seeded defects with 0 false alarms (3 targets per arm).</p>
+          </article>
+          <article class="glass-panel finding-card">
+            <div class="f-stat" style="color:var(--indigo)">~5.3×</div>
+            <h3>Faster paired boundary probes</h3>
+            <p>Pairing weaken and strengthen probes in one call ran roughly 5.3× faster than running them separately.</p>
+          </article>
+          <article class="glass-panel finding-card">
+            <div class="f-stat" style="color:var(--amber)">INFRA_TRUNCATION</div>
+            <h3>No silent pass/fail on truncation</h3>
+            <p>Low output-token caps caused 3 of 3 truncation false alarms before JSON emission; truncated output is now classified <code>UNSCORED</code>.</p>
+          </article>
+          <article class="glass-panel finding-card">
+            <div class="f-stat" style="color:var(--rose)">INVALID_CONTROL</div>
+            <h3>Negative controls first</h3>
+            <p>A known-bad negative control must fail before an automated grader's pass verdict is trusted.</p>
+          </article>
+          <article class="glass-panel finding-card">
+            <div class="f-stat" style="color:var(--emerald)">3-Way !=</div>
+            <h3>Automatic role separation</h3>
+            <p><code>worker != attacker != defender</code> and <code>synthesizer != writer</code> are checked deterministically on every run.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Start -->
+    <section id="quick-start" aria-labelledby="qs-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">60-Second Quick Start</p>
+            <h2 id="qs-heading" class="section-title">Install &amp; run the 6-command loop</h2>
+          </div>
+        </div>
+        <div class="glass-panel">
+          <div class="code-block">
+            <button class="btn btn-sm copy-btn" type="button" data-copy="qsCode">Copy</button>
+            <pre id="qsCode"><code># Install Go single binary (or: pip install git+https://github.com/jonascden/sealed-ops.git)
+go install github.com/jonascden/sealed-ops/go/cmd/sealed-ops@latest
+
+# 1. Scaffold role-scoped packet
+sealed-ops init packets/JOB-42 --job-id JOB-42 --writer worker-agent --reviewer reviewer-agent --role worker
+
+# 2. Commit PREREG.md to hash-chained ledger BEFORE execution
+sealed-ops prereg packets/JOB-42/PREREG.md --ledger LANE-LEDGER.md --job-id JOB-42-PREREG --owner planner-agent
+
+# 3. Independent review against raw unrounded METRICS.json
+sealed-ops review-gate --metrics packets/JOB-42/METRICS.json --gates packets/JOB-42/PREREG.md \
+  --writer worker-agent --reviewer reviewer-agent --out packets/JOB-42/REVIEW.md
+
+# 4. Pre-seal security lint
+sealed-ops lint packets/JOB-42 --json
+
+# 5. Seal into immutable LF-only SHA256SUMS
+sealed-ops seal packets/JOB-42
+
+# 6. Strictly read-only audit (human promotes on PASS)
+sealed-ops verify packets/JOB-42 --require-review-only --require-verdict PASS</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparison -->
+    <section id="comparison" aria-labelledby="cmp-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Positioning</p>
+            <h2 id="cmp-heading" class="section-title">When to use sealed-ops vs. adjacent tools</h2>
+          </div>
+        </div>
+        <div class="glass-panel table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Need</th>
+                <th>Best-fit tool</th>
+                <th>How sealed-ops complements it</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Software supply-chain signing</td>
+                <td>Sigstore / Cosign / SLSA</td>
+                <td>Governs agent research, ops, and eval packets pre-release, and emits standard in-toto v1 + OpenSSH attestations.</td>
+              </tr>
+              <tr>
+                <td>LLM tracing &amp; observability</td>
+                <td>Langfuse / Phoenix / OTel</td>
+                <td>Observability logs what happened; <code>sealed-ops</code> blocks promotion when gates, hashes, or role separation fail.</td>
+              </tr>
+              <tr>
+                <td>Dataset &amp; model versioning</td>
+                <td>DVC / MLflow / LakeFS</td>
+                <td>Pin large external inputs via <code>--pinned-inputs</code> while sealing the decision packet and review trail.</td>
+              </tr>
+              <tr>
+                <td>CI/CD pipelines</td>
+                <td>GitHub Actions / Buildkite</td>
+                <td>Run <code>sealed-ops verify --require-review-only --require-verdict PASS</code> as a single zero-dependency audit step.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div><strong>sealed-ops</strong> v0.5.0 · Deterministic, human-gated multi-agent operations · MIT License</div>
+      <div>
+        <a href="https://github.com/jonascden/sealed-ops" target="_blank" rel="noopener noreferrer">Repository</a> ·
+        <a href="https://github.com/jonascden/sealed-ops/blob/main/docs/THREAT-MODEL.md" target="_blank" rel="noopener noreferrer">Threat Model</a> ·
+        <a href="https://github.com/jonascden/sealed-ops/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
